@@ -1,0 +1,1305 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f7f7fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#151620" media="(prefers-color-scheme: dark)">
+  <meta name="referrer" content="no-referrer">
+  <!-- HEIC デコーダーはワーカー内で関数を動的に生成する。実行するスクリプトはハッシュと固定 URL で限定する。 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xqb/7Yr2CtgwQjmnP1CqTKOiXoEvFVnPRJJ6VCtbBbs=' 'sha256-VCvjl84BPzOxPDejhdZ8ikn5PuHJM6kpWwS9890M6Pw=' 'unsafe-eval' https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; child-src 'self' blob:; worker-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>かんたん写真リサイズ</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20108%20108%22%3E%3Crect%20width%3D%22108%22%20height%3D%22108%22%20fill%3D%22%23E2557F%22%2F%3E%3Cg%20transform%3D%22translate%2854%2054%29%20scale%281.05%29%22%3E%3Cpath%20d%3D%22M2%2013%20H-20%20Q-24%2013%20-24%209%20V-17%20Q-24%20-21%20-20%20-21%20H15%20Q19%20-21%2019%20-17%20V-4%22%20fill%3D%22none%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%224.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M4.7%20-11%20a3.3%203.3%200%201%200%206.6%200%20a3.3%203.3%200%201%200%20-6.6%200%20Z%22%20fill%3D%22%23FFE7F0%22%2F%3E%3Cpath%20d%3D%22M-23%206%20L-13%20-4%20Q-12%20-5%20-11%20-4%20L-4%203%22%20fill%3D%22none%22%20stroke%3D%22%23FFE7F0%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M0%200%20L24%2024%20M12%2024%20H24%20V12%22%20fill%3D%22none%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+  <style>
+:root {
+  color-scheme: light dark;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Yu Gothic UI", Meiryo, sans-serif;
+  --page: #f7f7fb;
+  --card: #fff;
+  --subtle: #f5f5fa;
+  --text: #242435;
+  --muted: #55566b;
+  --line: #dadae7;
+  --accent: #9e2750;
+  --primary: #a82d58;
+  --primary-hover: #8c2047;
+  --on-primary: #fff;
+  --tint: #fff1f6;
+  --tint-line: #e8b5c8;
+  --warning: #8b3d11;
+  --shadow: 0 3px 12px #27244408;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #151620;
+    --card: #1e1f2b;
+    --subtle: #252637;
+    --text: #f2f0fa;
+    --muted: #c0c0d4;
+    --line: #434458;
+    --accent: #ff9dbd;
+    --primary: #ff9dbd;
+    --primary-hover: #ffc0d3;
+    --on-primary: #341323;
+    --tint: #332330;
+    --tint-line: #765168;
+    --warning: #ffba89;
+    --shadow: none;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+
+.header-inner, .workspace {
+  width: calc(100% - 2rem);
+  max-width: 67rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  min-height: 6rem;
+  padding-block: .9rem;
+}
+
+.brand-icon { flex: none; border-radius: 13px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(1.22rem, 4vw, 1.65rem); line-height: 1.25; }
+h2 { font-size: 1.15rem; line-height: 1.35; }
+h3 { font-size: .96rem; }
+.privacy { font-size: .82rem; color: var(--muted); margin-top: .27rem; }
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  align-items: start;
+  gap: 1rem;
+  padding-block: 1rem 2.5rem;
+}
+
+.workflow { display: grid; gap: 1rem; min-width: 0; }
+
+.panel {
+  min-width: 0;
+  padding: clamp(1rem, 2.6vw, 1.4rem);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.workflow h2 { margin-bottom: .85rem; }
+
+button, .button, input, select { font: inherit; }
+
+button, .button, input[type="number"], select {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--text);
+}
+
+button, .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: .47rem .75rem;
+  font-size: .875rem;
+  font-weight: 650;
+  text-align: center;
+  cursor: pointer;
+}
+
+button:not(:disabled):hover, .button:hover { background: var(--subtle); }
+button:disabled, input:disabled, select:disabled { opacity: .55; cursor: default; }
+.button.primary { border-color: transparent; color: var(--on-primary); background: var(--primary); }
+.button.primary:not(:disabled):hover { background: var(--primary-hover); }
+.button[aria-disabled="true"] { opacity: .55; cursor: default; }
+:focus-visible, .sr-only:focus + .button { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.drop-zone {
+  padding: 1rem .65rem;
+  text-align: center;
+  border: 1px dashed var(--tint-line);
+  border-radius: 12px;
+  background: var(--tint);
+}
+
+.drop-zone.dragging { outline: 2px solid var(--accent); outline-offset: -2px; }
+.drop-hint { color: var(--muted); font-size: .85rem; margin-top: .45rem; }
+@media (pointer: coarse) { .drop-hint { display: none; } }
+
+.file-list, .results { padding: 0; margin: .85rem 0 0; list-style: none; }
+.file-list { display: grid; gap: .4rem; }
+.selected-file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .7rem;
+  padding: .4rem .45rem .4rem .65rem;
+  border-radius: 9px;
+  background: var(--subtle);
+}
+
+.file-name { overflow-wrap: anywhere; font-size: .9rem; font-weight: 700; }
+.file-detail, .hint { color: var(--muted); font-size: .85rem; }
+
+fieldset { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
+.setting + .setting { margin-top: 1rem; }
+.setting legend, .control-label { font-weight: 700; font-size: .94rem; }
+.setting legend { padding: 0; margin-bottom: .42rem; }
+.setting legend .hint { font-weight: 400; margin-left: .35rem; }
+.size-modes, .presets, .number-row, .capacity-row, .result-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: .32rem;
+  min-height: 44px;
+  padding: .35rem .55rem;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: .875rem;
+  cursor: pointer;
+}
+
+.choice:has(:checked), button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--tint);
+  border-color: var(--tint-line);
+}
+
+.choice input { margin: 0; accent-color: var(--accent); }
+.size-modes + div, #percent-settings, #keep-hint { margin-top: .6rem; }
+.presets button { padding-inline: .56rem; font-variant-numeric: tabular-nums; }
+.presets + .number-row, .presets + .capacity-row { margin-top: .5rem; }
+input[type="number"], select { width: 100%; min-width: 0; padding: .42rem .6rem; }
+.number-row input { width: 6.3rem; }
+.capacity-row input { flex: 1 1 6rem; width: 6rem; }
+.capacity-row select { width: 4.3rem; }
+.format-settings > label { display: block; margin-bottom: .42rem; }
+.format-settings > .hint, .quality-label { margin-top: .48rem; }
+.quality-label { display: flex; align-items: center; justify-content: space-between; }
+#quality-value { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+#quality { display: block; width: 100%; height: 44px; margin: 0; accent-color: var(--accent); }
+.convert { width: 100%; margin-top: 1rem; }
+
+.results-panel { min-height: 16rem; }
+.results-header { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .5rem; }
+.status { min-height: 1.5em; color: var(--muted); font-size: .9rem; margin-top: .6rem; }
+.empty-results {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 10rem;
+  gap: .8rem;
+  margin-top: .8rem;
+  padding: .8rem;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: var(--subtle);
+  text-align: center;
+  color: var(--muted);
+  font-size: .88rem;
+}
+
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 11px;
+  background: var(--tint);
+}
+
+.empty-icon span { width: 1.18rem; height: .9rem; border: 2px solid var(--accent); border-radius: 3px; }
+#individual-title { margin-top: .95rem; }
+.results { display: grid; gap: .55rem; }
+.result {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: .5rem .7rem;
+  padding: .7rem;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+
+.thumbnail { width: 4.25rem; height: 4.25rem; object-fit: contain; background: var(--subtle); border-radius: 6px; }
+.result-copy { grid-column: 2; min-width: 0; }
+.thumbnail[hidden] + .result-copy { grid-column: 1 / -1; }
+.result-actions { grid-column: 1 / -1; justify-content: flex-end; }
+.result-size, .result-bytes, .result-note, .result-warning { color: var(--muted); font-size: .84rem; overflow-wrap: anywhere; }
+.result-size { margin-top: .12rem; }
+.result-note { color: var(--accent); }
+.result-warning { color: var(--warning); margin-top: .17rem; white-space: pre-line; }
+
+@media (max-width: 48rem) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 24rem) {
+  .header-inner, .workspace { width: calc(100% - 1rem); }
+  .panel { padding: .8rem; }
+}
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <img class="brand-icon" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20108%20108%22%3E%3Crect%20width%3D%22108%22%20height%3D%22108%22%20fill%3D%22%23E2557F%22%2F%3E%3Cg%20transform%3D%22translate%2854%2054%29%20scale%281.05%29%22%3E%3Cpath%20d%3D%22M2%2013%20H-20%20Q-24%2013%20-24%209%20V-17%20Q-24%20-21%20-20%20-21%20H15%20Q19%20-21%2019%20-17%20V-4%22%20fill%3D%22none%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%224.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M4.7%20-11%20a3.3%203.3%200%201%200%206.6%200%20a3.3%203.3%200%201%200%20-6.6%200%20Z%22%20fill%3D%22%23FFE7F0%22%2F%3E%3Cpath%20d%3D%22M-23%206%20L-13%20-4%20Q-12%20-5%20-11%20-4%20L-4%203%22%20fill%3D%22none%22%20stroke%3D%22%23FFE7F0%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M0%200%20L24%2024%20M12%2024%20H24%20V12%22%20fill%3D%22none%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" width="48" height="48" alt="">
+      <div>
+        <h1>かんたん写真リサイズ</h1>
+        <p class="privacy">画像はこの端末の中だけで処理され、外部に送信されません</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="workflow">
+      <section class="panel" aria-labelledby="photos-title">
+        <h2 id="photos-title">写真を選ぶ</h2>
+        <div id="drop-zone" class="drop-zone">
+          <input class="sr-only" id="photo-files" type="file" accept="image/*" multiple>
+          <label class="button primary" for="photo-files">写真を選択</label>
+          <p class="drop-hint">ここにドラッグ＆ドロップでも追加できます</p>
+        </div>
+        <ul class="file-list" id="selected-files" aria-label="選んだ写真" hidden></ul>
+      </section>
+
+      <section class="panel" aria-labelledby="settings-title">
+        <h2 id="settings-title">リサイズ設定</h2>
+        <form id="resize-form">
+          <fieldset id="settings">
+            <fieldset class="setting">
+              <legend>サイズ</legend>
+              <div class="size-modes">
+                <label class="choice"><input type="radio" name="size-mode" value="long" checked><span>長辺 px</span></label>
+                <label class="choice"><input type="radio" name="size-mode" value="percent"><span>倍率 %</span></label>
+                <label class="choice"><input type="radio" name="size-mode" value="keep"><span>縮小しない</span></label>
+              </div>
+              <div id="long-settings">
+                <div class="presets" id="long-presets" aria-label="よく使う長辺のサイズ">
+                  <button type="button" data-value="640">640</button>
+                  <button type="button" data-value="1024">1024</button>
+                  <button type="button" data-value="1280">1280</button>
+                  <button type="button" data-value="1600">1600</button>
+                  <button type="button" data-value="1920">1920</button>
+                  <button type="button" data-value="2048">2048</button>
+                </div>
+                <label class="number-row">長辺 <input id="long-side" type="number" min="1" step="1" value="1600" required> px</label>
+              </div>
+              <div id="percent-settings" hidden>
+                <label class="number-row">倍率 <input id="percent" type="number" min="0.01" step="any" value="50" required> %</label>
+              </div>
+              <p id="keep-hint" class="hint" hidden>元の寸法で書き出し、位置情報などを削除します。容量上限やブラウザの制限に合わせて縮小する場合があります。</p>
+            </fieldset>
+
+            <fieldset class="setting">
+              <legend>容量の上限 <span class="hint">任意</span></legend>
+              <div class="presets" id="cap-presets" aria-label="よく使う容量上限">
+                <button type="button" data-value="300" data-unit="KB">300 KB</button>
+                <button type="button" data-value="500" data-unit="KB">500 KB</button>
+                <button type="button" data-value="1" data-unit="MB">1 MB</button>
+                <button type="button" data-value="2" data-unit="MB">2 MB</button>
+              </div>
+              <div class="capacity-row">
+                <input id="capacity" aria-label="容量上限の数値" type="number" min="0.001" step="any" inputmode="decimal" placeholder="上限なし">
+                <select id="capacity-unit" aria-label="容量の単位">
+                  <option value="KB">KB</option>
+                  <option value="MB">MB</option>
+                </select>
+                <button id="clear-capacity" type="button">上限なし</button>
+              </div>
+            </fieldset>
+
+            <div class="setting format-settings">
+              <label class="control-label" for="format">出力形式</label>
+              <select id="format">
+                <option value="image/jpeg">JPEG</option>
+                <option value="image/png">PNG</option>
+                <option value="image/webp" id="webp-option">WebP</option>
+                <option value="same">元と同じ</option>
+              </select>
+              <p id="format-hint" class="hint" hidden></p>
+              <div id="quality-settings">
+                <div class="quality-label">
+                  <label class="control-label" for="quality">画質</label>
+                  <output for="quality" id="quality-value">85%</output>
+                </div>
+                <input type="range" id="quality" min="0" max="100" step="1" value="85">
+                <p class="hint" id="quality-hint" hidden></p>
+              </div>
+            </div>
+          </fieldset>
+          <button class="button primary convert" id="convert" type="submit" disabled>リサイズする</button>
+        </form>
+      </section>
+    </div>
+
+    <section class="panel results-panel" aria-labelledby="results-title">
+      <div class="results-header">
+        <h2 id="results-title">処理結果</h2>
+        <button id="save-zip" type="button" hidden>まとめて ZIP で保存</button>
+      </div>
+      <p id="progress" class="status" role="status" aria-live="polite">写真を選ぶとリサイズできます。</p>
+      <div id="empty-results" class="empty-results">
+        <div class="empty-icon" aria-hidden="true">
+          <span></span>
+        </div>
+        <p>リサイズした写真がここに表示されます</p>
+      </div>
+      <h3 id="individual-title" hidden>1枚ずつ保存</h3>
+      <ul id="results" class="results" hidden></ul>
+    </section>
+  </main>
+
+  <template id="file-template">
+    <li class="selected-file">
+      <div><p class="file-name"></p><p class="file-detail"></p></div>
+      <button type="button">削除</button>
+    </li>
+  </template>
+  <template id="result-template">
+    <li class="result">
+      <img class="thumbnail" alt="" width="88" height="88" hidden>
+      <div class="result-copy">
+        <p class="file-name"></p>
+        <p class="result-size"></p>
+        <p class="result-bytes"></p>
+        <p class="result-note" hidden></p>
+        <p class="result-warning" hidden></p>
+      </div>
+      <div class="result-actions" hidden>
+        <button type="button" class="save-photo">保存</button>
+        <button type="button" class="share-photo" hidden>共有／写真に保存</button>
+      </div>
+    </li>
+  </template>
+
+  <script>(function (root, factory) {
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory();
+  } else {
+    root.PhotoResizeCore = factory();
+  }
+})(globalThis, function () {
+  "use strict";
+
+  function scaledSize(width, height, scale) {
+    return {
+      width: Math.max(1, Math.floor(width * scale)),
+      height: Math.max(1, Math.floor(height * scale)),
+    };
+  }
+
+  function computeSize(width, height, mode, value) {
+    if (![width, height].every((side) => Number.isSafeInteger(side) && side > 0)) {
+      throw new RangeError("画像の寸法が正しくありません。");
+    }
+    if (mode === "keep") return { width, height };
+    if (!Number.isFinite(value) || value <= 0) {
+      throw new RangeError("サイズを正の数で入力してください。");
+    }
+    if (mode === "long") {
+      const longSide = Math.max(width, height);
+      const target = Math.min(longSide, Math.max(1, Math.floor(value)));
+      return {
+        width: width === longSide ? target : Math.max(1, Math.floor(width * target / longSide)),
+        height: height === longSide ? target : Math.max(1, Math.floor(height * target / longSide)),
+      };
+    }
+    if (mode === "percent") {
+      return scaledSize(width, height, Math.min(1, value / 100));
+    }
+    throw new RangeError("サイズの指定方法が正しくありません。");
+  }
+
+  function fitCanvasSize(width, height, maxSide, maxPixels) {
+    const scale = Math.min(1, maxSide / Math.max(width, height), Math.sqrt(maxPixels / width / height));
+    const size = scaledSize(width, height, scale);
+    // 片側が 1px になる極端に細長い画像も、面積制限に収める。
+    if (size.width === 1) size.height = Math.min(size.height, maxPixels);
+    if (size.height === 1) size.width = Math.min(size.width, maxPixels);
+    return size;
+  }
+
+  async function fitByteLimit({ width, height, maxBytes, lossy, encode }) {
+    let smallest;
+    while (true) {
+      const attempt = async (quality) => {
+        const data = await encode(width, height, quality);
+        const result = { data, width, height, quality, metLimit: data.size <= maxBytes };
+        if (!smallest || data.size < smallest.data.size) smallest = result;
+        return result;
+      };
+
+      const bestQuality = await attempt(lossy ? 1 : undefined);
+      if (bestQuality.metLimit) return bestQuality;
+      if (lossy) {
+        let best = await attempt(0);
+        if (best.metLimit) {
+          let upper = 1;
+          for (let step = 0; step < 7; step += 1) {
+            const candidate = await attempt((best.quality + upper) / 2);
+            if (candidate.metLimit) best = candidate;
+            else upper = candidate.quality;
+          }
+          return best;
+        }
+      }
+      if (width === 1 && height === 1) return smallest;
+      ({ width, height } = scaledSize(width, height, 0.85));
+    }
+  }
+
+  function outputName(original, format) {
+    const leaf = original.split(/[\\/]/).pop();
+    const dot = leaf.lastIndexOf(".");
+    const stem = (dot > 0 ? leaf.slice(0, dot) : leaf)
+      .replace(/[<>:"|?*\u0000-\u001f]/g, "_")
+      .trim()
+      .replace(/[. ]+$/, "");
+    const extension = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[format];
+    if (!extension) throw new RangeError("出力形式が正しくありません。");
+    return `${stem || "photo"}_resized.${extension}`;
+  }
+
+  function uniqueName(name, used) {
+    const key = (candidate) => candidate.normalize("NFC").toLowerCase();
+    const dot = name.lastIndexOf(".");
+    const stem = dot > 0 ? name.slice(0, dot) : name;
+    const extension = dot > 0 ? name.slice(dot) : "";
+    let candidate = name;
+    let index = 2;
+    while (used.has(key(candidate))) {
+      candidate = `${stem}_${index}${extension}`;
+      index += 1;
+    }
+    used.add(key(candidate));
+    return candidate;
+  }
+
+  const crcTable = Uint32Array.from({ length: 256 }, (_, index) => {
+    let value = index;
+    for (let bit = 0; bit < 8; bit += 1) {
+      value = value & 1 ? (value >>> 1) ^ 0xedb88320 : value >>> 1;
+    }
+    return value;
+  });
+
+  function crc32(bytes) {
+    let crc = 0xffffffff;
+    for (const byte of bytes) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 0xff];
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  async function createZip(entries, readBlob = (blob) => blob.arrayBuffer()) {
+    const uint16Max = 0xffff;
+    const uint32Max = 0xffffffff;
+    if (entries.length >= uint16Max) throw new RangeError("ZIP に入れられる枚数を超えています。");
+    const text = new TextEncoder();
+    const used = new Set();
+    const files = [];
+    const directory = [];
+    let offset = 0;
+    let directoryLength = 0;
+
+    for (const { name, data } of entries) {
+      const safeName = name.replace(/[<>:"|?*\\/\u0000-\u001f]/g, "_").replace(/[. ]+$/, "") || "photo";
+      const filename = text.encode(uniqueName(safeName, used));
+      const size = data instanceof Uint8Array ? data.byteLength : data.size;
+      const nextOffset = offset + 30 + filename.length + size;
+      if (filename.length > uint16Max || nextOffset >= uint32Max) {
+        throw new RangeError("無圧縮 ZIP のサイズ上限を超えています。");
+      }
+      const bytes = data instanceof Uint8Array ? data : new Uint8Array(await readBlob(data));
+      const checksum = crc32(bytes);
+      const local = new DataView(new ArrayBuffer(30));
+      local.setUint32(0, 0x04034b50, true);
+      local.setUint16(4, 20, true);
+      local.setUint16(6, 0x0800, true);
+      local.setUint16(12, 33, true); // MS-DOS 日付 1980-01-01
+      local.setUint32(14, checksum, true);
+      local.setUint32(18, size, true);
+      local.setUint32(22, size, true);
+      local.setUint16(26, filename.length, true);
+      files.push(local.buffer, filename, data);
+
+      const central = new DataView(new ArrayBuffer(46));
+      central.setUint32(0, 0x02014b50, true);
+      central.setUint16(4, 20, true);
+      central.setUint16(6, 20, true);
+      central.setUint16(8, 0x0800, true);
+      central.setUint16(14, 33, true);
+      central.setUint32(16, checksum, true);
+      central.setUint32(20, size, true);
+      central.setUint32(24, size, true);
+      central.setUint16(28, filename.length, true);
+      central.setUint32(42, offset, true);
+      directory.push(central.buffer, filename);
+      directoryLength += 46 + filename.length;
+      offset = nextOffset;
+    }
+
+    if (offset + directoryLength + 22 >= uint32Max) {
+      throw new RangeError("無圧縮 ZIP のサイズ上限を超えています。");
+    }
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true);
+    end.setUint16(8, entries.length, true);
+    end.setUint16(10, entries.length, true);
+    end.setUint32(12, directoryLength, true);
+    end.setUint32(16, offset, true);
+    return new Blob([...files, ...directory, end.buffer], { type: "application/zip" });
+  }
+
+  function exifHasGps(buffer) {
+    const view = new DataView(buffer);
+    if (view.byteLength < 14 || view.getUint32(0) !== 0x45786966 || view.getUint16(4) !== 0) return false;
+    const start = 6;
+    const byteOrder = view.getUint16(start);
+    if (byteOrder !== 0x4949 && byteOrder !== 0x4d4d) return false;
+    const little = byteOrder === 0x4949;
+    const u16 = (offset) => view.getUint16(offset, little);
+    const u32 = (offset) => view.getUint32(offset, little);
+    if (u16(start + 2) !== 42) return false;
+
+    function findTag(relativeOffset, tag) {
+      const offset = start + relativeOffset;
+      if (relativeOffset < 8 || offset + 2 > view.byteLength) return -1;
+      const count = u16(offset);
+      if (offset + 2 + count * 12 > view.byteLength) return -1;
+      for (let index = 0; index < count; index += 1) {
+        const entry = offset + 2 + index * 12;
+        if (u16(entry) === tag) return entry;
+      }
+      return -1;
+    }
+
+    const pointer = findTag(u32(start + 4), 0x8825);
+    if (pointer < 0 || u16(pointer + 2) !== 4 || u32(pointer + 4) !== 1) return false;
+    const gps = u32(pointer + 8);
+    return findTag(gps, 2) >= 0 && findTag(gps, 4) >= 0;
+  }
+
+  async function hasJpegGps(file, readBlob = (blob) => blob.arrayBuffer()) {
+    const signature = new Uint8Array(await readBlob(file.slice(0, 2)));
+    if (signature[0] !== 0xff || signature[1] !== 0xd8) return false;
+    let offset = 2;
+    while (offset + 2 <= file.size) {
+      const header = new Uint8Array(await readBlob(file.slice(offset, offset + 4)));
+      const marker = header[1];
+      if (header[0] !== 0xff || marker === 0xda || marker === 0xd9) return false;
+      if (marker === 0xff) {
+        offset += 1;
+        continue;
+      }
+      if (header.length < 4) return false;
+      const length = (header[2] << 8) | header[3];
+      const next = offset + 2 + length;
+      if (length < 2 || next > file.size) return false;
+      if (marker === 0xe1 && exifHasGps(await readBlob(file.slice(offset + 4, next)))) return true;
+      offset = next;
+    }
+    return false;
+  }
+
+  return { computeSize, fitCanvasSize, fitByteLimit, outputName, uniqueName, crc32, createZip, hasJpegGps };
+});</script>
+  <script>(() => {
+  "use strict";
+
+  const {
+    computeSize, fitCanvasSize, fitByteLimit, outputName, uniqueName, createZip, hasJpegGps,
+  } = window.PhotoResizeCore;
+  const $ = (id) => document.getElementById(id);
+  const filesInput = $("photo-files");
+  const dropZone = $("drop-zone");
+  const selectedList = $("selected-files");
+  const form = $("resize-form");
+  const longSide = $("long-side");
+  const percent = $("percent");
+  const format = $("format");
+  const quality = $("quality");
+  const capacity = $("capacity");
+  const unit = $("capacity-unit");
+  const zipButton = $("save-zip");
+  const maxCanvasSide = 8000;
+  const maxCanvasPixels = 15000000;
+  const jpeg = "image/jpeg";
+  const png = "image/png";
+  const webp = "image/webp";
+  const supportedFormats = [jpeg, png, webp];
+  const storageKey = "photo-resize-settings-v1";
+  const heicMessage = "HEIC はこの PC では開けません。iPhone の「設定」→「カメラ」→「フォーマット」→「互換性優先」にすると、新しく撮る写真が JPEG になります。手元の写真は iPhone の共有メニューで「オプション」→「互換性優先」を選べる場合があります。";
+  const heicUrl = "https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js";
+  const heicIntegrity = "sha512-VjmsArkf8Vv2yyvbXCyVxp+R3n4N2WyS1GEQ+YQxa7Hu0tx836WpY4nW9/T1W5JBmvuIsxkVH/DlHgp7NEMjDw==";
+  const photos = [];
+  const results = [];
+  let busy = false;
+  let heicScript;
+  let preparedZip;
+
+  function supportsWebp() {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    try {
+      return canvas.toDataURL(webp).startsWith("data:image/webp;");
+    } catch {
+      return false;
+    } finally {
+      canvas.width = canvas.height = 0;
+    }
+  }
+
+  const webpSupported = supportsWebp();
+  $("webp-option").disabled = !webpSupported;
+
+  function status(message) {
+    $("progress").textContent = message;
+  }
+
+  function sizeLabel(bytes) {
+    const kb = bytes / 1024;
+    return bytes > 0 && kb < 0.1 ? "< 0.1 KB" : `${kb.toLocaleString("ja-JP", { maximumFractionDigits: 1 })} KB`;
+  }
+
+  function currentMode() {
+    return form.elements["size-mode"].value;
+  }
+
+  function restoreSettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      if (!saved || typeof saved !== "object") return;
+      if (["long", "percent", "keep"].includes(saved.mode)) form.elements["size-mode"].value = saved.mode;
+      if ([...supportedFormats, "same"].includes(saved.format)) {
+        format.value = saved.format === webp && !webpSupported ? jpeg : saved.format;
+      }
+      if (["KB", "MB"].includes(saved.unit)) unit.value = saved.unit;
+      for (const field of [longSide, percent, quality, capacity]) {
+        if (typeof saved[field.id] === "string") {
+          const initial = field.value;
+          field.value = saved[field.id];
+          if (!field.validity.valid || (field !== capacity && !field.value)) field.value = initial;
+        }
+      }
+    } catch {
+      // file:// やブラウザの設定でストレージが使えない場合も処理は続ける。
+    }
+  }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({
+        mode: currentMode(),
+        format: format.value,
+        unit: unit.value,
+        [longSide.id]: longSide.value,
+        [percent.id]: percent.value,
+        [quality.id]: quality.value,
+        [capacity.id]: capacity.value,
+      }));
+    } catch {
+      // 写真と処理結果はストレージに保存しない。
+    }
+  }
+
+  function updateSettings() {
+    const mode = currentMode();
+    $("long-settings").hidden = longSide.disabled = mode !== "long";
+    $("percent-settings").hidden = percent.disabled = mode !== "percent";
+    $("keep-hint").hidden = mode !== "keep";
+    $("format-hint").hidden = webpSupported;
+    $("format-hint").textContent = "このブラウザでは WebP で書き出せません。";
+    $("quality-settings").hidden = format.value === png;
+    quality.disabled = format.value === png || capacity.value !== "";
+    $("quality-value").textContent = `${quality.value}%`;
+    const qualityHint = $("quality-hint");
+    qualityHint.hidden = !capacity.value;
+    qualityHint.textContent = "容量上限に合わせて画質を自動調整します。";
+    for (const button of $("long-presets").querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", Number(button.dataset.value) === longSide.valueAsNumber);
+    }
+    for (const button of $("cap-presets").querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", Number(button.dataset.value) === capacity.valueAsNumber && button.dataset.unit === unit.value);
+    }
+    $("clear-capacity").disabled = capacity.value === "" && !capacity.validity.badInput;
+  }
+
+  function settingsChanged() {
+    capacity.setCustomValidity("");
+    updateSettings();
+    saveSettings();
+  }
+
+  form.addEventListener("input", settingsChanged);
+  $("long-presets").addEventListener("click", (event) => {
+    if (!event.target.matches("button[data-value]")) return;
+    longSide.value = event.target.dataset.value;
+    settingsChanged();
+  });
+  $("cap-presets").addEventListener("click", (event) => {
+    if (!event.target.matches("button[data-value]")) return;
+    capacity.value = event.target.dataset.value;
+    unit.value = event.target.dataset.unit;
+    settingsChanged();
+  });
+  $("clear-capacity").addEventListener("click", () => {
+    capacity.value = "";
+    settingsChanged();
+  });
+
+  function updateActions() {
+    selectedList.hidden = photos.length === 0;
+    $("convert").disabled = busy || photos.length === 0;
+    zipButton.hidden = results.length === 0;
+    zipButton.disabled = busy;
+    $("individual-title").hidden = results.length === 0;
+    $("empty-results").hidden = $("results").childElementCount > 0;
+    $("results").hidden = $("results").childElementCount === 0;
+  }
+
+  function setBusy(value) {
+    busy = value;
+    filesInput.disabled = value;
+    dropZone.querySelector("label").setAttribute("aria-disabled", String(value));
+    $("settings").disabled = value;
+    for (const button of selectedList.querySelectorAll("button")) button.disabled = value;
+    updateActions();
+  }
+
+  function readBlob(blob) {
+    if (typeof blob.arrayBuffer === "function") return blob.arrayBuffer();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsArrayBuffer(blob);
+    });
+  }
+
+  function addPhotos(files) {
+    if (busy) return;
+    let skipped = 0;
+    for (const file of files) {
+      if (!file.type.startsWith("image/") && !/\.(heic|heif|jpe?g|png|webp|gif|bmp|tiff?|avif|svg|ico|jxl)$/i.test(file.name)) {
+        skipped += 1;
+        continue;
+      }
+      const node = $("file-template").content.firstElementChild.cloneNode(true);
+      node.querySelector(".file-name").textContent = file.name;
+      const detail = node.querySelector(".file-detail");
+      detail.textContent = sizeLabel(file.size);
+      const gps = hasJpegGps(file, readBlob).catch(() => false);
+      gps.then((found) => {
+        if (found) detail.textContent = `${sizeLabel(file.size)} ／ 位置情報あり`;
+      });
+      const photo = { file, gps };
+      const remove = node.querySelector("button");
+      remove.setAttribute("aria-label", `${file.name} を選択から削除`);
+      remove.addEventListener("click", () => {
+        photos.splice(photos.indexOf(photo), 1);
+        node.remove();
+        updateActions();
+        selectionStatus();
+      });
+      photos.push(photo);
+      selectedList.append(node);
+    }
+    updateActions();
+    selectionStatus(skipped);
+  }
+
+  function selectionStatus(skipped = 0) {
+    const count = photos.length;
+    const message = count ? `${count} 枚を選択中です。` : "写真を選ぶとリサイズできます。";
+    status(skipped ? `${message} 画像以外の ${skipped} 件を除きました。` : message);
+  }
+
+  filesInput.addEventListener("change", () => {
+    addPhotos(filesInput.files);
+    filesInput.value = "";
+  });
+
+  for (const type of ["dragover", "drop"]) {
+    window.addEventListener(type, (event) => {
+      if (Array.from(event.dataTransfer.types).includes("Files")) event.preventDefault();
+    });
+  }
+  let dragDepth = 0;
+  dropZone.addEventListener("dragenter", (event) => {
+    if (busy || !Array.from(event.dataTransfer.types).includes("Files")) return;
+    event.preventDefault();
+    dragDepth += 1;
+    dropZone.classList.add("dragging");
+  });
+  dropZone.addEventListener("dragover", (event) => {
+    if (!Array.from(event.dataTransfer.types).includes("Files")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = busy ? "none" : "copy";
+  });
+  dropZone.addEventListener("dragleave", () => {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) dropZone.classList.remove("dragging");
+  });
+  dropZone.addEventListener("drop", (event) => {
+    event.preventDefault();
+    dragDepth = 0;
+    dropZone.classList.remove("dragging");
+    addPhotos(event.dataTransfer.files);
+  });
+
+  async function decodeImage(blob) {
+    if (typeof createImageBitmap === "function") {
+      try {
+        const bitmap = await createImageBitmap(blob, { imageOrientation: "from-image" });
+        return { image: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() };
+      } catch {
+        // ブラウザによっては img 要素でだけ読み込める形式がある。
+      }
+    }
+
+    const url = URL.createObjectURL(blob);
+    const image = new Image();
+    const close = () => {
+      image.removeAttribute("src");
+      URL.revokeObjectURL(url);
+    };
+    try {
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = reject;
+        image.src = url;
+      });
+      return { image, width: image.naturalWidth, height: image.naturalHeight, close };
+    } catch {
+      close();
+      throw new Error("画像を開けませんでした。");
+    }
+  }
+
+  async function isHeic(file) {
+    if (/\.hei[cf]$/i.test(file.name) || /^image\/hei[cf](?:-sequence)?$/i.test(file.type)) return true;
+    const head = new Uint8Array(await readBlob(file.slice(0, 64)));
+    const type = (index) => String.fromCharCode(...head.subarray(index, index + 4));
+    if (type(4) !== "ftyp") return false;
+    const length = new DataView(head.buffer).getUint32(0);
+    for (let index = 8; index + 4 <= Math.min(length, head.length); index += 4) {
+      if (index !== 12 && /^(heic|heix|hevc|hevx|heim|heis|hevm|hevs)$/.test(type(index))) return true;
+    }
+    return false;
+  }
+
+  function loadHeicDecoder() {
+    if (!heicScript) {
+      heicScript = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        const finish = () => {
+          clearTimeout(timer);
+          script.remove();
+          if (typeof window.heic2any === "function") resolve(window.heic2any);
+          else reject(new Error(heicMessage));
+        };
+        const timer = setTimeout(finish, 12000);
+        script.onload = script.onerror = finish;
+        script.crossOrigin = "anonymous";
+        script.integrity = heicIntegrity;
+        script.src = heicUrl;
+        document.head.append(script);
+      });
+    }
+    return heicScript;
+  }
+
+  async function openPhoto(file) {
+    try {
+      return await decodeImage(file);
+    } catch {
+      if (!await isHeic(file)) throw new Error("この画像を開けません。形式やファイルの状態を確認してください。");
+    }
+    let timeout;
+    try {
+      const convertHeic = await loadHeicDecoder();
+      const worker = window.__heic2any__worker;
+      const deadline = new Promise((_, reject) => {
+        timeout = setTimeout(() => {
+          // 固定バージョンのワーカーが応答しない場合は、残りの写真の処理に進む。
+          if (worker) worker.terminate();
+          delete window.heic2any;
+          heicScript = undefined;
+          reject(new Error(heicMessage));
+        }, 45000);
+      });
+      const converted = await Promise.race([convertHeic({ blob: file, toType: png }), deadline]);
+      return await decodeImage(Array.isArray(converted) ? converted[0] : converted);
+    } catch {
+      throw new Error(heicMessage);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  function outputFormat(file, preferred) {
+    if (preferred !== "same") return { mime: preferred, notice: "" };
+    const extensions = { jpg: jpeg, jpeg, png, webp };
+    const mime = supportedFormats.includes(file.type) ? file.type : extensions[file.name.split(".").pop().toLowerCase()];
+    if (mime === webp && !webpSupported) return { mime: jpeg, notice: "WebP の書き出しに対応していないため、JPEG で保存します。" };
+    if (supportedFormats.includes(mime)) return { mime, notice: "" };
+    return { mime: jpeg, notice: "元の形式で書き出せないため、JPEG で保存します。" };
+  }
+
+  class CanvasFailure extends Error {}
+  class UnsupportedFormat extends Error {}
+
+  function releaseCanvas(canvas) {
+    canvas.width = canvas.height = 0;
+  }
+
+  function draw(source, width, height, white) {
+    const canvas = document.createElement("canvas");
+    try {
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (white) {
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, width, height);
+      }
+      context.imageSmoothingQuality = "high";
+      context.drawImage(source, 0, 0, width, height);
+      return canvas;
+    } catch {
+      releaseCanvas(canvas);
+      throw new CanvasFailure("画像を描画できませんでした。");
+    }
+  }
+
+  function drawResized(photo, width, height, mime, useSteps) {
+    let source = photo.image;
+    let intermediate;
+    let size = photo;
+    try {
+      while (useSteps && Math.min(size.width / width, size.height / height) > 2) {
+        const half = computeSize(size.width, size.height, "percent", 50);
+        const step = fitCanvasSize(half.width, half.height, maxCanvasSide, maxCanvasPixels);
+        if (step.width <= width || step.height <= height) break;
+        const next = draw(source, step.width, step.height, false);
+        if (intermediate) releaseCanvas(intermediate);
+        intermediate = source = next;
+        size = step;
+      }
+      return draw(source, width, height, mime === jpeg);
+    } finally {
+      if (intermediate) releaseCanvas(intermediate);
+    }
+  }
+
+  async function encodeCanvas(canvas, mime, value) {
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, mime, value));
+    if (!blob || !blob.size) throw new CanvasFailure("画像を書き出せませんでした。");
+    if (blob.type !== mime) throw new UnsupportedFormat("この形式で書き出せませんでした。");
+    return blob;
+  }
+
+  async function convertPhoto(photo, requested, mime, settings) {
+    let size = fitCanvasSize(requested.width, requested.height, maxCanvasSide, maxCanvasPixels);
+    let canvas;
+    let progressive = true;
+    let constrained = size.width !== requested.width || size.height !== requested.height;
+    const encode = async (width, height, value) => {
+      if (canvas && (canvas.width !== width || canvas.height !== height)) {
+        releaseCanvas(canvas);
+        canvas = null;
+      }
+      if (!canvas) canvas = drawResized(photo, width, height, mime, progressive);
+      return encodeCanvas(canvas, mime, value);
+    };
+    try {
+      let output;
+      while (!output) {
+        try {
+          if (settings.maxBytes !== null) {
+            output = await fitByteLimit({ ...size, maxBytes: settings.maxBytes, lossy: mime !== png, encode });
+          } else {
+            output = { ...size, data: await encode(size.width, size.height, settings.quality), metLimit: true };
+          }
+        } catch (error) {
+          if (!(error instanceof CanvasFailure)) throw error;
+          if (canvas) {
+            releaseCanvas(canvas);
+            canvas = null;
+          }
+          if (progressive) {
+            progressive = false;
+            continue;
+          }
+          if (size.width === 1 && size.height === 1) throw error;
+          size = computeSize(size.width, size.height, "percent", 85);
+          constrained = true;
+        }
+      }
+      return { ...output, thumbnail: await makeThumbnail(photo, canvas, output, mime), constrained };
+    } finally {
+      if (canvas) releaseCanvas(canvas);
+    }
+  }
+
+  async function makeThumbnail(photo, canvas, output, mime) {
+    const size = computeSize(output.width, output.height, "long", 176);
+    let thumbnail;
+    try {
+      const matches = canvas && canvas.width === output.width && canvas.height === output.height;
+      thumbnail = draw(matches ? canvas : photo.image, size.width, size.height, mime === jpeg);
+      return await encodeCanvas(thumbnail, png);
+    } catch {
+      return null;
+    } finally {
+      if (thumbnail) releaseCanvas(thumbnail);
+    }
+  }
+
+  function download(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    try {
+      link.click();
+    } finally {
+      link.remove();
+      // 保存処理が URL を取得するまで待つ。
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }
+  }
+
+  function addResult(file, result, error) {
+    const node = $("result-template").content.firstElementChild.cloneNode(true);
+    node.querySelector(".file-name").textContent = result ? result.name : file.name;
+    const warning = node.querySelector(".result-warning");
+    if (!result) {
+      warning.hidden = false;
+      warning.textContent = error.message;
+      node.querySelector(".result-size").hidden = true;
+      node.querySelector(".result-bytes").hidden = true;
+    } else {
+      const image = node.querySelector("img");
+      if (result.previewUrl) {
+        image.src = result.previewUrl;
+        image.hidden = false;
+      }
+      node.querySelector(".result-size").textContent =
+        `${result.originalWidth} × ${result.originalHeight} px → ${result.width} × ${result.height} px`;
+      node.querySelector(".result-bytes").textContent = `${sizeLabel(file.size)} → ${sizeLabel(result.data.size)}`;
+      const note = node.querySelector(".result-note");
+      note.hidden = !result.gps;
+      note.textContent = "位置情報: 削除済み";
+      const warnings = [
+        result.notice,
+        result.constrained && "ブラウザで扱える寸法に縮小しました。",
+        !result.metLimit && `容量上限（${sizeLabel(result.maxBytes)}）に収まりませんでした。`,
+      ].filter(Boolean);
+      warning.hidden = warnings.length === 0;
+      warning.textContent = warnings.join("\n");
+      node.querySelector(".result-actions").hidden = false;
+      const save = node.querySelector(".save-photo");
+      save.setAttribute("aria-label", `${result.name} を保存`);
+      save.addEventListener("click", () => download(result.data, result.name));
+      addShareAction(node.querySelector(".share-photo"), result);
+    }
+    $("results").append(node);
+    updateActions();
+  }
+
+  function addShareAction(button, result) {
+    if (typeof navigator.share !== "function" || typeof navigator.canShare !== "function") return;
+    const shared = { files: [new File([result.data], result.name, { type: result.data.type })] };
+    try {
+      if (!navigator.canShare(shared)) return;
+    } catch {
+      return;
+    }
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.share(shared);
+      } catch (error) {
+        if (error.name !== "AbortError") status("共有できませんでした。写真ごとの「保存」をお試しください。");
+      }
+    });
+  }
+
+  function clearResults() {
+    for (const result of results) {
+      if (result.previewUrl) URL.revokeObjectURL(result.previewUrl);
+    }
+    results.length = 0;
+    preparedZip = null;
+    $("results").textContent = "";
+    updateActions();
+  }
+
+  async function processPhoto(entry, settings, usedNames) {
+    const photo = await openPhoto(entry.file);
+    try {
+      const requested = computeSize(photo.width, photo.height, settings.mode, settings.size);
+      let { mime, notice } = outputFormat(entry.file, settings.format);
+      let output;
+      try {
+        output = await convertPhoto(photo, requested, mime, settings);
+      } catch (error) {
+        if (!(error instanceof UnsupportedFormat) || mime !== webp) throw error;
+        mime = jpeg;
+        notice = "WebP で書き出せなかったため、JPEG で保存します。";
+        output = await convertPhoto(photo, requested, mime, settings);
+      }
+      return {
+        ...output,
+        name: uniqueName(outputName(entry.file.name, mime), usedNames),
+        originalWidth: photo.width,
+        originalHeight: photo.height,
+        previewUrl: output.thumbnail ? URL.createObjectURL(output.thumbnail) : null,
+        gps: await entry.gps,
+        notice,
+        maxBytes: settings.maxBytes,
+      };
+    } finally {
+      photo.close();
+    }
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (busy || !photos.length) return;
+    const mode = currentMode();
+    const maxBytes = capacity.value === "" ? null : Math.floor(capacity.valueAsNumber * (unit.value === "MB" ? 1024 ** 2 : 1024));
+    if (maxBytes !== null && (!Number.isSafeInteger(maxBytes) || maxBytes < 1)) {
+      capacity.setCustomValidity("容量上限を正の数で入力してください。");
+      capacity.reportValidity();
+      return;
+    }
+    const settings = {
+      mode,
+      size: mode === "long" ? longSide.valueAsNumber : percent.valueAsNumber,
+      quality: quality.valueAsNumber / 100,
+      format: format.value,
+      maxBytes,
+    };
+    setBusy(true);
+    clearResults();
+    const usedNames = new Set();
+    const total = photos.length;
+    if (typeof window.heic2any !== "function") heicScript = undefined;
+    try {
+      for (const [index, entry] of photos.entries()) {
+        status(`${index + 1} / ${total} 枚を処理中…`);
+        // 各写真の前にブラウザに描画の機会を戻す。
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        try {
+          const result = await processPhoto(entry, settings, usedNames);
+          results.push(result);
+          addResult(entry.file, result);
+        } catch (error) {
+          addResult(entry.file, null, error instanceof Error ? error : new Error("処理できませんでした。"));
+        }
+      }
+      const failures = total - results.length;
+      const oversize = results.filter((result) => !result.metLimit).length;
+      const messages = [`${results.length} / ${total} 枚の書き出しが完了しました。`];
+      if (failures) messages.push(`${failures} 枚は処理できませんでした。`);
+      if (oversize) messages.push(`${oversize} 枚は容量上限を超えています。`);
+      status(messages.join(" "));
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  zipButton.addEventListener("click", async () => {
+    if (busy || !results.length) return;
+    if (preparedZip) {
+      download(preparedZip, "resized-photos.zip");
+      if ($("progress").textContent === "ZIP の準備ができました。保存ボタンをもう一度押してください。") {
+        status("ZIP を保存できます。");
+      }
+      return;
+    }
+    const previousStatus = $("progress").textContent;
+    setBusy(true);
+    status("ZIP を作成中…");
+    try {
+      preparedZip = await createZip(results, readBlob);
+      if (navigator.userActivation && navigator.userActivation.isActive) {
+        download(preparedZip, "resized-photos.zip");
+        status(previousStatus);
+      } else {
+        status("ZIP の準備ができました。保存ボタンをもう一度押してください。");
+      }
+    } catch (error) {
+      status(`ZIP を作成できませんでした。 ${error.message} 写真ごとの「保存」をお試しください。`);
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  restoreSettings();
+  updateSettings();
+  updateActions();
+
+  if (location.protocol === "https:") {
+    for (const [rel, href] of [["manifest", "./manifest.webmanifest"], ["apple-touch-icon", "./icon-192.png"]]) {
+      const link = document.createElement("link");
+      link.rel = rel;
+      link.href = href;
+      document.head.append(link);
+    }
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch((error) => {
+        console.warn("オフライン用の準備ができませんでした。", error);
+      });
+    }
+  }
+})();</script>
+</body>
+</html>
