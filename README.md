@@ -1,5 +1,7 @@
 # 写真リサイズ
 
+**ブラウザで使う: https://tngmshr.github.io/photo-resize/** （スマホはホーム画面に追加するとアプリのように使えます）
+
 ブラウザで写真の寸法・容量・形式を変更するツールです。配布するファイルは [photo-resize.html](photo-resize.html) の1つです。PCに保存し、Edge または Chrome で開いてください。
 
 ## 使い方
