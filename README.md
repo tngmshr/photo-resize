@@ -17,8 +17,16 @@
 
 GitHub PagesのHTTPSページは、初回の読み込み後にオフラインでも利用できます。公開用のファイルは [docs/](docs/) にあります。HEICの変換部品の取得には通信が必要です。
 
+## Android アプリ
+
+Android 10 以上に対応します。[ビルド手順](MAINTENANCE.md#android-アプリのビルド)で作成した APK を端末に移し、ファイルアプリで開いてインストールします。端末に求められた場合は、そのファイルアプリの「不明なアプリのインストール」を許可してください。
+
+- ギャラリーで写真を選び、「共有」から「写真リサイズ」に送れます。複数枚にも対応します。
+- 「保存」は `Pictures/写真リサイズ`、「ZIPで一括保存」は `Download/写真リサイズ` に入ります。「共有」「一括共有」からは他のアプリへ直接送れます。
+- 写真のリサイズはオフラインで使えます。HEIC の変換部品の取得には通信が必要です。
+
 ## 編集と動作確認
 
-[photo-resize.html](photo-resize.html) をメモ帳で編集し、UTF-8（BOMなし）で保存します。ビルド工程はありません。CSPはHTML内のJavaScriptを許可する方式に変更したため、編集のたびにハッシュを更新する必要がありません。外部スクリプトは固定URLのheic2anyだけを許可し、取得時にintegrityで照合します。HEIC変換に必要なblobワーカーも許可しています。
+[photo-resize.html](photo-resize.html) をメモ帳で編集し、UTF-8（BOMなし）で保存します。PC用HTMLはそのままブラウザで開けます。CSPはHTML内のJavaScriptを許可する方式に変更したため、編集のたびにハッシュを更新する必要がありません。外部スクリプトは固定URLのheic2anyだけを許可し、取得時にintegrityで照合します。HEIC変換に必要なblobワーカーも許可しています。
 
-設定の変更、テスト、PWAへの反映は [MAINTENANCE.md](MAINTENANCE.md) を参照してください。
+設定の変更、テスト、PWAとAndroidへの反映は [MAINTENANCE.md](MAINTENANCE.md) を参照してください。

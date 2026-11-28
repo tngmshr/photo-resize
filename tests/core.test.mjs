@@ -8,11 +8,21 @@ const html = await readFile(new URL("../photo-resize.html", import.meta.url), "u
 const coreScript = html.match(/<script id="core">([\s\S]*?)<\/script>/);
 assert.ok(coreScript, 'photo-resize.html に <script id="core"> が必要');
 const core = runInNewContext(coreScript[1] + "\nPhotoResizeCore;", {
-  Blob, TextEncoder, Uint8Array, RangeError,
+  Blob, TextEncoder, Uint8Array, RangeError, btoa,
 }, { filename: "photo-resize.html（core）" });
 
-const { computeSize, fitCanvasSize, fitByteLimit, outputName, uniqueName, crc32, createZip, hasJpegGps } = core;
+const { computeSize, fitCanvasSize, fitByteLimit, outputName, uniqueName, crc32, createZip, hasJpegGps, base64Chunks } = core;
 const utf8 = (text) => new TextEncoder().encode(text);
+
+test("Android 転送の Base64 は128 KiBずつに分かれ、元のバイト列に戻せる", async () => {
+  const size = 128 * 1024;
+  const source = Buffer.from(Uint8Array.from({ length: 2 * size + 1 }, (_, index) => index % 256));
+  const chunks = await Array.fromAsync(base64Chunks(new Blob([source])));
+  const decoded = chunks.map((chunk) => Buffer.from(chunk, "base64"));
+  assert.deepEqual(decoded.map((chunk) => chunk.length), [size, size, 1]);
+  assert.deepEqual(Buffer.concat(decoded), source);
+  assert.deepEqual(await Array.fromAsync(base64Chunks(new Blob())), []);
+});
 
 test("長辺を指定し、向きと縦横比を維持する", () => {
   assert.deepEqual({ ...computeSize(4000, 3000, "long", 1600) }, { width: 1600, height: 1200 });

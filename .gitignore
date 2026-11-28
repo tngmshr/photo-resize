@@ -1,2 +1,6 @@
 node_modules/
 /work/
+/android/.gradle/
+/android/.idea/
+/android/local.properties
+/android/**/build/

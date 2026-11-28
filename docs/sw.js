@@ -1,7 +1,7 @@
 const VERSION = "1.1"; // 配布ページを直したら版数を上げる。
 const scope = self.registration.scope;
 const prefix = `photo-resize:${scope}:`;
-const cacheName = prefix + VERSION;
+const cacheName = prefix + VERSION + ":2"; // v1.1 のまま差し替えたアイコンを再取得する。
 const index = new URL("index.html", scope).href;
 const assets = ["index.html", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "favicon.ico"]
   .map((file) => new URL(file, scope).href);

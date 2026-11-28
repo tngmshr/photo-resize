@@ -1,0 +1,27 @@
+plugins {
+    id 'com.android.application' version '9.1.0'
+}
+
+android {
+    namespace = 'com.tngmshr.photo_resize'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'com.tngmshr.photo_resize'
+        minSdk = 29
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.1"
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.debug
+        }
+    }
+}

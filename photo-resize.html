@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1e1e1e" media="(prefers-color-scheme: dark)">
   <meta name="referrer" content="no-referrer">
   <!-- メモ帳で編集できるようにインライン JS を許可する。HEIC の変換には blob ワーカーと unsafe-eval が必要。 -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; child-src 'self' blob:; worker-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; child-src 'self' blob:; worker-src 'self' blob:; frame-src 'none'; connect-src https://appassets.androidplatform.net/shared/; form-action 'none'; base-uri 'none'">
   <title>写真リサイズ</title>
   <style>
     /* 配色。色を変えるときはここを編集する。 */
@@ -516,6 +516,7 @@
     <section class="panel" aria-labelledby="results-title">
       <div class="results-header">
         <h2 id="results-title">処理結果</h2>
+        <button id="share-all" type="button" hidden>一括共有</button>
         <button id="save-zip" type="button" hidden>ZIPで一括保存</button>
       </div>
       <p id="progress" class="status" role="status"></p>
@@ -868,7 +869,20 @@
         return new Blob([...files, ...directory, end.buffer], { type: "application/zip" });
       }
 
-      return { computeSize, fitCanvasSize, fitByteLimit, outputName, uniqueName, crc32, createZip, hasJpegGps };
+      // Android へ渡す Blob を最大128 KiBずつ読み、区画ごとに Base64 に変換する。
+      async function* base64Chunks(blob) {
+        const chunkSize = 128 * 1024;
+        for (let offset = 0; offset < blob.size; offset += chunkSize) {
+          const bytes = new Uint8Array(await readArrayBuffer(blob.slice(offset, offset + chunkSize)));
+          let binary = "";
+          for (let start = 0; start < bytes.length; start += 0x4000) {
+            binary += String.fromCharCode(...bytes.subarray(start, start + 0x4000));
+          }
+          yield btoa(binary);
+        }
+      }
+
+      return { computeSize, fitCanvasSize, fitByteLimit, outputName, uniqueName, crc32, createZip, hasJpegGps, base64Chunks };
     })();
   </script>
 
@@ -876,7 +890,7 @@
     "use strict";
 
     const {
-      computeSize, fitCanvasSize, fitByteLimit, outputName, uniqueName, createZip, hasJpegGps,
+      computeSize, fitCanvasSize, fitByteLimit, outputName, uniqueName, createZip, hasJpegGps, base64Chunks,
     } = PhotoResizeCore;
 
     // HTML の id を指定して、画面の部品を取得する。
@@ -1406,6 +1420,10 @@
       element("convert").disabled = busy || photos.length === 0;
       zipButton.hidden = results.length === 0;
       zipButton.disabled = busy;
+      if (androidBridge) {
+        shareAllButton.hidden = results.length < 2;
+        shareAllButton.disabled = busy;
+      }
       resultList.hidden = resultList.childElementCount === 0;
       element("empty-results").hidden = !resultList.hidden;
     }
@@ -1418,6 +1436,7 @@
       element("settings").disabled = value;
       for (const button of selectedList.querySelectorAll(".remove-photo")) button.disabled = value;
       updateActions();
+      if (!value && androidBridge) importAndroidShares();
     }
 
     // 選択中の枚数と、追加できなかったファイルの件数を表示する。
@@ -1671,8 +1690,83 @@
 
     // 6. 保存・共有
 
+    const androidBridge = window.PhotoResizeAndroid;
+    const shareAllButton = element("share-all");
+    let importingAndroidShares = false;
+
+    // Android の共有写真を順番に読み、画像ピッカーと同じ一覧へ追加する。
+    async function importAndroidShares() {
+      if (busy || importingAndroidShares) return;
+      importingAndroidShares = true;
+      let failed = 0;
+      try {
+        while (!busy) {
+          const ids = JSON.parse(androidBridge.sharedPhotoIds());
+          if (!ids.length) break;
+          for (const id of ids) {
+            if (busy) break;
+            try {
+              const response = await fetch("/shared/" + id);
+              if (!response.ok) throw new Error("共有写真を開けません。");
+              const blob = await response.blob();
+              if (busy) break;
+              const name = decodeURIComponent(response.headers.get("X-Photo-Name") || "共有写真");
+              addPhotos([new File([blob], name, { type: blob.type })]);
+            } catch (error) {
+              console.warn("共有写真の読み込みに失敗", error);
+              failed += 1;
+            }
+            androidBridge.acknowledgeSharedPhoto(id);
+          }
+        }
+      } catch (error) {
+        console.warn("共有写真の一覧を取得できません", error);
+        failed += 1;
+      } finally {
+        importingAndroidShares = false;
+        if (failed) status("共有された写真を読み込めませんでした。");
+      }
+    }
+
+    // Android にファイルを分割して送り、最後まで届いた時点で保存・共有を確定する。
+    async function writeAndroidFiles(files, share) {
+      let folder;
+      try {
+        for (const { data, name } of files) {
+          if (!androidBridge.beginFile(name, data.type, data.size, share)) throw new Error("書き込みを開始できません。");
+          for await (const chunk of base64Chunks(data)) {
+            if (!androidBridge.appendFile(chunk)) throw new Error("書き込めません。");
+          }
+          folder = androidBridge.finishFile();
+          if (typeof folder !== "string") throw new Error("書き込みを完了できません。");
+        }
+        if (share && !androidBridge.sharePrepared()) throw new Error("共有を開始できません。");
+        return folder;
+      } catch (error) {
+        androidBridge.cancelTransfer();
+        throw error;
+      }
+    }
+
+    // Android の写真保存・共有の進行状況を表示する。
+    async function exportAndroidPhotos(files, share) {
+      if (busy) return;
+      setBusy(true);
+      status(share ? "共有準備中" : "保存中");
+      try {
+        const folder = await writeAndroidFiles(files, share);
+        status(share ? "共有先を選んでください。" : "保存しました: " + folder);
+      } catch (error) {
+        console.warn("Android での書き出しに失敗", error);
+        status(share ? "共有できません。「保存」を使ってください。" : "保存できませんでした。");
+      } finally {
+        setBusy(false);
+      }
+    }
+
     // ブラウザのダウンロードを開始し、使用後に一時 URL を解放する。
     function download(blob, filename) {
+      if (androidBridge) return exportAndroidPhotos([{ data: blob, name: filename }], false);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -1687,8 +1781,13 @@
       }
     }
 
-    // ファイル共有に対応するブラウザで共有ボタンを表示する。
+    // Android アプリまたはファイル共有に対応するブラウザで共有ボタンを表示する。
     function addShareAction(button, result) {
+      if (androidBridge) {
+        button.hidden = false;
+        button.addEventListener("click", () => exportAndroidPhotos([result], true));
+        return;
+      }
       if (typeof navigator.share !== "function" || typeof navigator.canShare !== "function") return;
       const shared = { files: [new File([result.data], result.name, { type: result.data.type })] };
       try {
@@ -1712,7 +1811,7 @@
     // ZIP を作って保存する。ブラウザが再クリックを求める場合は案内を表示する。
     async function saveZip() {
       if (busy || !results.length) return;
-      if (preparedZip) {
+      if (preparedZip && !androidBridge) {
         download(preparedZip, "resized-photos.zip");
         if (element("progress").textContent === ZIP_READY_MESSAGE) status("ZIP保存開始");
         return;
@@ -1721,16 +1820,20 @@
       setBusy(true);
       status("ZIP作成中");
       try {
-        preparedZip = await createZip(results, readBlob);
-        if (navigator.userActivation && navigator.userActivation.isActive) {
+        if (!preparedZip) preparedZip = await createZip(results, readBlob);
+        if (androidBridge) {
+          status("ZIP保存中");
+          const folder = await writeAndroidFiles([{ data: preparedZip, name: "resized-photos.zip" }], false);
+          status("保存しました: " + folder);
+        } else if (navigator.userActivation && navigator.userActivation.isActive) {
           download(preparedZip, "resized-photos.zip");
           status(previousStatus);
         } else {
           status(ZIP_READY_MESSAGE);
         }
       } catch (error) {
-        console.warn("ZIPの作成に失敗", error);
-        let reason = "ZIPを作成できません。";
+        console.warn(androidBridge && preparedZip ? "ZIPの保存に失敗" : "ZIPの作成に失敗", error);
+        let reason = androidBridge && preparedZip ? "ZIPを保存できません。" : "ZIPを作成できません。";
         if (error?.name === "ZipLimit") reason = error.message;
         status(reason + " 写真ごとの「保存」を使ってください。");
       } finally {
@@ -1740,7 +1843,7 @@
 
     // HTTPS の配布ページでだけ、PWA の情報とオフライン用ワーカーを登録する。
     function registerPwa() {
-      if (location.protocol !== "https:") return;
+      if (androidBridge || location.protocol !== "https:") return;
       for (const [rel, href] of [
         ["manifest", "./manifest.webmanifest"],
         ["apple-touch-icon", "./icon-192.png"],
@@ -1772,6 +1875,11 @@
       form.addEventListener("submit", resizeSelectedPhotos);
       zipButton.addEventListener("click", saveZip);
       bindPhotoActions();
+      if (androidBridge) {
+        window.importAndroidShares = importAndroidShares;
+        shareAllButton.addEventListener("click", () => exportAndroidPhotos(results, true));
+        importAndroidShares();
+      }
       registerPwa();
     }
 

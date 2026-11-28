@@ -8,7 +8,9 @@
 | `docs/index.html` | 正本のコピー。GitHub Pages用 |
 | `docs/sw.js` | PWAのオフライン用キャッシュと版数 |
 | `docs/manifest.webmanifest`、`docs/` 内の画像 | ホーム画面追加用の設定とアイコン |
-| `update-docs.ps1` | PWA用HTMLをコピーし、文字コード・版数・コピー結果を確認 |
+| `update-docs.ps1` | Web用とAndroid用のHTMLをコピーし、文字コード・版数・SHA-256を確認 |
+| `android/` | Android 10以上用のJavaプロジェクト |
+| `tools/make_app_icons.py` | HTMLのアクセント色からWebとAndroidのアイコンを生成 |
 | `tests/core.test.mjs` | HTML内の `<script id="core">` をNodeでテスト |
 
 ## よくある修正
@@ -20,14 +22,14 @@
 - **サムネイル**　「設定値」の `PHOTO_PREVIEW_SIZE` が選択欄、`RESULT_PREVIEW_SIZE` が結果欄の生成時の長辺（px）。画面上の枠はCSSの `.preview-button` と `.thumbnail` で調整。
 - **文言**　画面に出ている文言をCtrl+Fで探す。ボタンや見出しはHTML、枚数やエラーなどの表示はJavaScript。ボタンの `id`、入力欄の `value` は画面の処理から参照するため、表示する文字だけを変更。
 - **色**　CSS冒頭の「配色」で、`--page`（背景）、`--surface`（パネル）、`--line`（枠）、`--accent`（アクセント）を変更。ダークモードはすぐ下の `prefers-color-scheme: dark` を編集。
-- **HEICの変換部品**　「設定値」の `HEIC_URL` と `HEIC_INTEGRITY` に固定版のURLと検証値を設定し、`<head>` のCSPにある許可URLも合わせる。
+- **HEICの変換部品**　「設定値」の `HEIC_URL` と `HEIC_INTEGRITY` に固定版のURLと検証値を設定し、`<head>` のCSPと `LocalPage.java` にある許可URLも合わせる。
 
 ## 不具合を調べる
 
 EdgeまたはChromeでHTMLを開く。F12を押し、「コンソール」を開いて操作を再現する。
 
 - ボタンが動かない場合は、再読み込み直後の赤いエラーを確認。右端の `photo-resize.html` を押すとエラーの箇所に移動する。
-- 写真が処理できない場合は「写真の処理に失敗」「HEICの変換に失敗」、保存できない場合は「ZIPの作成に失敗」「写真の共有に失敗」の詳細を確認。
+- 写真が処理できない場合は「写真の処理に失敗」「HEICの変換に失敗」、保存できない場合は「ZIPの作成に失敗」「ZIPの保存に失敗」「写真の共有に失敗」の詳細を確認。
 - PWAのオフライン起動ができない場合は「オフライン用ワーカーの登録に失敗」を確認。開発者ツールの「アプリケーション」から「サービス ワーカー」と「キャッシュ ストレージ」を開き、現在の版数とキャッシュを確認。
 
 ## テスト
@@ -42,11 +44,44 @@ node --test tests/
 
 ## 版を上げてPWAへ反映する
 
-1. `photo-resize.html` の「設定値」にある `VERSION` と `docs/sw.js` 先頭の `VERSION` を同じ新しい番号にする。HTML・マニフェスト・アイコンを変更して配布するときも版を上げる。
-2. リポジトリ直下で次のコマンドを実行。正本が `docs/index.html` にコピーされ、版数とSHA-256の一致が表示される。
+1. `photo-resize.html` と `docs/sw.js` の `VERSION`、`android/app/build.gradle` の `versionName` を同じ新しい番号にする。HTML・マニフェスト・アイコンを変更して配布するときも版を上げる。
+2. リポジトリ直下で次のコマンドを実行。正本がWeb用とAndroid用にコピーされ、版数とSHA-256の一致が表示される。
 
    ```powershell
    powershell -NoProfile -ExecutionPolicy RemoteSigned -File .\update-docs.ps1
    ```
 
 3. GitHub Pagesでは公開元に `/docs` を指定する。公開後はHTTPSで開き、新しい版の表示と、オフラインでの再読み込みを確認する。
+
+## Android アプリの構成
+
+| 場所 | 役割 |
+| --- | --- |
+| `android/settings.gradle`、`android/gradle/wrapper/` | プロジェクトとGradle 9.3.1の指定 |
+| `android/gradle.properties` | AGPの組み込みKotlinとAndroidXを無効化 |
+| `android/app/build.gradle` | AGP 9.1.0、SDK 36、minSdk 29、版数とrelease署名 |
+| `android/app/src/main/AndroidManifest.xml` | アプリ名、入口、画像の受信、共有用Provider、INTERNET権限 |
+| `android/app/src/main/assets/index.html` | 正本のコピー |
+| `android/app/src/main/java/com/tngmshr/photo_resize/` | WebView、画像選択、共有受信、保存、共有のJava実装 |
+| `android/app/src/main/res/` | 画面テーマとランチャーアイコン |
+
+## Android アプリのビルド
+
+1. HTMLを変えたら、必要に応じてHTML・Service Workerの `VERSION` とGradleの `versionName` をそろえ、上記の `update-docs.ps1` を実行する。
+2. 初回版の `versionCode` は `1`。次のAPKを配布するときは `android/app/build.gradle` の `versionCode` を前回より大きくする。
+3. JDK 17以上とAndroid SDK Platform 36、Build Tools 36.0.0を用意する。JDKは下記のMicrosoft製か、Android Studioに同梱された対応バージョンを使う。SDKの場所は環境変数 `ANDROID_HOME` または `android/local.properties` の `sdk.dir` で指定する。
+4. リポジトリ直下で実行する。release版の署名には他の自作アプリと同じ `%USERPROFILE%\.android\debug.keystore` を使う。アップデート時も同じ鍵で署名する。
+
+   ```powershell
+   $env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot'
+   $env:ANDROID_HOME = 'E:\dev\android-sdk'
+   .\android\gradlew.bat -p .\android assembleRelease
+   ```
+
+APKの出力先は `android/app/build/outputs/apk/release/app-release.apk`。
+
+実機では、複数選択とキャンセル、写真アプリからの初回・再共有、画像と数十MBのZIPの保存・展開、1枚と複数枚の共有、縦横画面でのシステムバー、拡大中の戻る操作を確認する。HEICは端末で直接開ける写真と、通信が必要な写真の両方で確認する。
+
+## アイコンを作り直す
+
+Pillowが入ったPythonで `python tools/make_app_icons.py` を実行する。HTMLのライト配色の `--accent` が背景色になり、Androidのアイコンと `docs/` のSVG・PNG・ICOが更新される。
