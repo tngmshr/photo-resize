@@ -1,24 +1,31 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import core from "../src/core.js";
+import { runInNewContext } from "node:vm";
+import { crc32 as referenceCrc32 } from "node:zlib";
+
+const html = await readFile(new URL("../photo-resize.html", import.meta.url), "utf8");
+const coreScript = html.match(/<script id="core">([\s\S]*?)<\/script>/);
+assert.ok(coreScript, 'photo-resize.html に <script id="core"> が必要');
+const core = runInNewContext(coreScript[1] + "\nPhotoResizeCore;", {
+  Blob, TextEncoder, Uint8Array, RangeError,
+}, { filename: "photo-resize.html（core）" });
 
 const { computeSize, fitCanvasSize, fitByteLimit, outputName, uniqueName, crc32, createZip, hasJpegGps } = core;
 const utf8 = (text) => new TextEncoder().encode(text);
 
 test("長辺を指定し、向きと縦横比を維持する", () => {
-  assert.deepEqual(computeSize(4000, 3000, "long", 1600), { width: 1600, height: 1200 });
-  assert.deepEqual(computeSize(3000, 4000, "long", 1024), { width: 768, height: 1024 });
-  assert.deepEqual(computeSize(5939, 7, "long", 1920), { width: 1920, height: 2 });
+  assert.deepEqual({ ...computeSize(4000, 3000, "long", 1600) }, { width: 1600, height: 1200 });
+  assert.deepEqual({ ...computeSize(3000, 4000, "long", 1024) }, { width: 768, height: 1024 });
+  assert.deepEqual({ ...computeSize(5939, 7, "long", 1920) }, { width: 1920, height: 2 });
 });
 
 test("倍率、原寸、拡大しない境界、無効な値", () => {
-  assert.deepEqual(computeSize(403, 303, "percent", 50), { width: 201, height: 151 });
-  assert.deepEqual(computeSize(403, 303, "percent", 125), { width: 403, height: 303 });
-  assert.deepEqual(computeSize(403, 303, "long", 640), { width: 403, height: 303 });
-  assert.deepEqual(computeSize(403, 303, "keep"), { width: 403, height: 303 });
-  assert.deepEqual(computeSize(403, 303, "long", 1), { width: 1, height: 1 });
+  assert.deepEqual({ ...computeSize(403, 303, "percent", 50) }, { width: 201, height: 151 });
+  assert.deepEqual({ ...computeSize(403, 303, "percent", 125) }, { width: 403, height: 303 });
+  assert.deepEqual({ ...computeSize(403, 303, "long", 640) }, { width: 403, height: 303 });
+  assert.deepEqual({ ...computeSize(403, 303, "keep") }, { width: 403, height: 303 });
+  assert.deepEqual({ ...computeSize(403, 303, "long", 1) }, { width: 1, height: 1 });
   assert.throws(() => computeSize(10, 10, "percent", 0), RangeError);
   assert.throws(() => computeSize(0, 10, "keep"), RangeError);
 });
@@ -27,8 +34,8 @@ test("巨大画像を canvas の辺と面積の制限両方に収める", () => 
   const size = fitCanvasSize(12000, 9000, 8000, 15_000_000);
   assert.ok(size.width <= 8000 && size.height <= 8000);
   assert.ok(size.width * size.height <= 15_000_000);
-  assert.deepEqual(fitCanvasSize(10000, 1, 8000, 15_000_000), { width: 8000, height: 1 });
-  assert.deepEqual(fitCanvasSize(4000, 3000, 8000, 15_000_000), { width: 4000, height: 3000 });
+  assert.deepEqual({ ...fitCanvasSize(10000, 1, 8000, 15_000_000) }, { width: 8000, height: 1 });
+  assert.deepEqual({ ...fitCanvasSize(4000, 3000, 8000, 15_000_000) }, { width: 4000, height: 3000 });
 });
 
 test("ファイル名の拡張子、出力形式、重複とパス文字の処理", () => {
@@ -48,23 +55,50 @@ test("CRC32 の既知値", () => {
   assert.equal(crc32(new Uint8Array()), 0);
 });
 
-test("日本語・重複ファイル名入りの無圧縮 ZIP を Python で展開できる", async () => {
+test("日本語・重複ファイル名入りの無圧縮 ZIP を展開し、CRC を検証する", async () => {
   const entries = [
     { name: "写真_resized.jpg", data: utf8("first") },
     { name: "写真_resized.jpg", data: new Blob([utf8("second")]) },
   ];
   const zip = await createZip(entries);
-  const python = [
-    "import io, sys, zipfile",
-    "with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as z:",
-    "    files = z.infolist()",
-    "    stem = chr(0x5199) + chr(0x771f) + '_resized'",
-    "    assert z.namelist() == [stem + '.jpg', stem + '_2.jpg']",
-    "    assert all(f.flag_bits & 0x800 and f.compress_type == zipfile.ZIP_STORED for f in files)",
-    "    assert [z.read(f) for f in files] == [b'first', b'second']",
-    "    assert z.testzip() is None",
-  ].join("\n");
-  execFileSync("python", ["-c", python], { input: Buffer.from(await zip.arrayBuffer()) });
+  const bytes = Buffer.from(await zip.arrayBuffer());
+  const end = bytes.length - 22;
+  assert.equal(bytes.readUInt32LE(end), 0x06054b50);
+  assert.equal(bytes.readUInt16LE(end + 10), entries.length);
+  const directoryStart = bytes.readUInt32LE(end + 16);
+  assert.equal(directoryStart + bytes.readUInt32LE(end + 12), end);
+
+  let entry = directoryStart;
+  const names = [];
+  const contents = [];
+  for (let index = 0; index < entries.length; index += 1) {
+    assert.equal(bytes.readUInt32LE(entry), 0x02014b50);
+    assert.equal(bytes.readUInt16LE(entry + 8) & 0x800, 0x800);
+    assert.equal(bytes.readUInt16LE(entry + 10), 0);
+    const checksum = bytes.readUInt32LE(entry + 16);
+    const size = bytes.readUInt32LE(entry + 20);
+    const nameLength = bytes.readUInt16LE(entry + 28);
+    const name = bytes.toString("utf8", entry + 46, entry + 46 + nameLength);
+
+    const local = bytes.readUInt32LE(entry + 42);
+    assert.equal(bytes.readUInt32LE(local), 0x04034b50);
+    assert.equal(bytes.readUInt16LE(local + 6) & 0x800, 0x800);
+    assert.equal(bytes.readUInt16LE(local + 8), 0);
+    assert.equal(bytes.readUInt32LE(local + 14), checksum);
+    assert.equal(bytes.readUInt32LE(local + 22), size);
+    assert.equal(bytes.readUInt16LE(local + 26), nameLength);
+    assert.equal(bytes.toString("utf8", local + 30, local + 30 + nameLength), name);
+    const dataStart = local + 30 + nameLength + bytes.readUInt16LE(local + 28);
+    const data = bytes.subarray(dataStart, dataStart + size);
+    assert.equal(referenceCrc32(data), checksum);
+
+    names.push(name);
+    contents.push(data.toString("utf8"));
+    entry += 46 + nameLength + bytes.readUInt16LE(entry + 30) + bytes.readUInt16LE(entry + 32);
+  }
+  assert.equal(entry, end);
+  assert.deepEqual(names, ["写真_resized.jpg", "写真_resized_2.jpg"]);
+  assert.deepEqual(contents, ["first", "second"]);
 });
 
 test("JPEG/WebP は寸法を維持して上限に収まる最高画質を探す", async () => {
