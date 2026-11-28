@@ -152,9 +152,25 @@ button:disabled, input:disabled, select:disabled { opacity: .55; cursor: default
 
 .file-list, .results { padding: 0; margin: .85rem 0 0; list-style: none; }
 .file-list { display: grid; gap: .4rem; }
+.preview-button {
+  width: 3.5rem; height: 3.5rem; min-height: 0; padding: 0;
+  display: grid; place-items: center; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--muted);
+  font-size: .68rem; line-height: 1.2; cursor: zoom-in;
+}
+.preview-button:disabled { cursor: default; opacity: 1; }
+.preview { width: 100%; height: 100%; object-fit: cover; display: block; }
+#preview-dialog {
+  max-width: min(92vw, 60rem); max-height: 92vh; padding: .75rem;
+  border: 0; border-radius: 10px; background: var(--card); color: var(--text);
+}
+#preview-dialog::backdrop { background: rgba(0, 0, 0, .7); }
+#preview-large { display: block; max-width: 100%; max-height: calc(92vh - 6.5rem); margin: 0 auto; object-fit: contain; }
+#preview-caption { margin: .5rem 0; font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; text-align: center; }
+#preview-dialog form { display: flex; justify-content: center; }
 .selected-file {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: .7rem;
   padding: .4rem .45rem .4rem .65rem;

@@ -127,10 +127,16 @@
 
   <template id="file-template">
     <li class="selected-file">
+      <button type="button" class="preview-button" aria-label="大きく表示" disabled><span class="preview-placeholder">読込中</span><img class="preview" alt="" hidden></button>
       <div><p class="file-name"></p><p class="file-detail"></p></div>
       <button type="button">削除</button>
     </li>
   </template>
+  <dialog id="preview-dialog" aria-label="写真のプレビュー">
+    <img id="preview-large" alt="">
+    <p id="preview-caption"></p>
+    <form method="dialog"><button type="submit">閉じる</button></form>
+  </dialog>
   <template id="result-template">
     <li class="result">
       <img class="thumbnail" alt="" width="88" height="88" hidden>

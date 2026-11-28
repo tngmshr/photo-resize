@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = `photo-resize:${scope}:`;
-const cacheName = `${prefix}ac85987fcec8a684`;
+const cacheName = `${prefix}0d071feb4adbfd56`;
 const index = new URL("index.html", scope).href;
 const assets = ["index.html", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "favicon.ico"]
   .map((file) => new URL(file, scope).href);

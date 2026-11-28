@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#151620" media="(prefers-color-scheme: dark)">
   <meta name="referrer" content="no-referrer">
   <!-- HEIC デコーダーはワーカー内で関数を動的に生成する。実行するスクリプトはハッシュと固定 URL で限定する。 -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xqb/7Yr2CtgwQjmnP1CqTKOiXoEvFVnPRJJ6VCtbBbs=' 'sha256-VCvjl84BPzOxPDejhdZ8ikn5PuHJM6kpWwS9890M6Pw=' 'unsafe-eval' https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; child-src 'self' blob:; worker-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xqb/7Yr2CtgwQjmnP1CqTKOiXoEvFVnPRJJ6VCtbBbs=' 'sha256-mbHdjzBgGGgYvFYI8D6IkbasCIzlJ6q0fFHPUemFHNs=' 'unsafe-eval' https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; child-src 'self' blob:; worker-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
   <title>かんたん写真リサイズ</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20108%20108%22%3E%3Crect%20width%3D%22108%22%20height%3D%22108%22%20fill%3D%22%23E2557F%22%2F%3E%3Cg%20transform%3D%22translate%2854%2054%29%20scale%281.05%29%22%3E%3Cpath%20d%3D%22M2%2013%20H-20%20Q-24%2013%20-24%209%20V-17%20Q-24%20-21%20-20%20-21%20H15%20Q19%20-21%2019%20-17%20V-4%22%20fill%3D%22none%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%224.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M4.7%20-11%20a3.3%203.3%200%201%200%206.6%200%20a3.3%203.3%200%201%200%20-6.6%200%20Z%22%20fill%3D%22%23FFE7F0%22%2F%3E%3Cpath%20d%3D%22M-23%206%20L-13%20-4%20Q-12%20-5%20-11%20-4%20L-4%203%22%20fill%3D%22none%22%20stroke%3D%22%23FFE7F0%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M0%200%20L24%2024%20M12%2024%20H24%20V12%22%20fill%3D%22none%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
   <style>
@@ -166,9 +166,25 @@ button:disabled, input:disabled, select:disabled { opacity: .55; cursor: default
 
 .file-list, .results { padding: 0; margin: .85rem 0 0; list-style: none; }
 .file-list { display: grid; gap: .4rem; }
+.preview-button {
+  width: 3.5rem; height: 3.5rem; min-height: 0; padding: 0;
+  display: grid; place-items: center; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--muted);
+  font-size: .68rem; line-height: 1.2; cursor: zoom-in;
+}
+.preview-button:disabled { cursor: default; opacity: 1; }
+.preview { width: 100%; height: 100%; object-fit: cover; display: block; }
+#preview-dialog {
+  max-width: min(92vw, 60rem); max-height: 92vh; padding: .75rem;
+  border: 0; border-radius: 10px; background: var(--card); color: var(--text);
+}
+#preview-dialog::backdrop { background: rgba(0, 0, 0, .7); }
+#preview-large { display: block; max-width: 100%; max-height: calc(92vh - 6.5rem); margin: 0 auto; object-fit: contain; }
+#preview-caption { margin: .5rem 0; font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; text-align: center; }
+#preview-dialog form { display: flex; justify-content: center; }
 .selected-file {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: .7rem;
   padding: .4rem .45rem .4rem .65rem;
@@ -396,10 +412,16 @@ input[type="number"], select { width: 100%; min-width: 0; padding: .42rem .6rem;
 
   <template id="file-template">
     <li class="selected-file">
+      <button type="button" class="preview-button" aria-label="大きく表示" disabled><span class="preview-placeholder">読込中</span><img class="preview" alt="" hidden></button>
       <div><p class="file-name"></p><p class="file-detail"></p></div>
       <button type="button">削除</button>
     </li>
   </template>
+  <dialog id="preview-dialog" aria-label="写真のプレビュー">
+    <img id="preview-large" alt="">
+    <p id="preview-caption"></p>
+    <form method="dialog"><button type="submit">閉じる</button></form>
+  </dialog>
   <template id="result-template">
     <li class="result">
       <img class="thumbnail" alt="" width="88" height="88" hidden>
@@ -806,7 +828,7 @@ input[type="number"], select { width: 100%; min-width: 0; padding: .42rem .6rem;
     filesInput.disabled = value;
     dropZone.querySelector("label").setAttribute("aria-disabled", String(value));
     $("settings").disabled = value;
-    for (const button of selectedList.querySelectorAll("button")) button.disabled = value;
+    for (const button of selectedList.querySelectorAll("button:not(.preview-button)")) button.disabled = value;
     updateActions();
   }
 
@@ -836,11 +858,18 @@ input[type="number"], select { width: 100%; min-width: 0; padding: .42rem .6rem;
       gps.then((found) => {
         if (found) detail.textContent = `${sizeLabel(file.size)} ／ 位置情報あり`;
       });
-      const photo = { file, gps };
-      const remove = node.querySelector("button");
+      const photo = { file, gps, previewUrl: null, removed: false };
+      const previewButton = node.querySelector(".preview-button");
+      previewButton.setAttribute("aria-label", `${file.name} を大きく表示`);
+      previewButton.addEventListener("click", () => showPreview(photo));
+      queuePreview(photo, node);
+      const remove = node.querySelector("button:not(.preview-button)");
       remove.setAttribute("aria-label", `${file.name} を選択から削除`);
       remove.addEventListener("click", () => {
         photos.splice(photos.indexOf(photo), 1);
+        photo.removed = true;
+        if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl);
+        photo.previewUrl = null;
         node.remove();
         updateActions();
         selectionStatus();
@@ -850,6 +879,66 @@ input[type="number"], select { width: 100%; min-width: 0; padding: .42rem .6rem;
     }
     updateActions();
     selectionStatus(skipped);
+  }
+
+  // 選んだ写真の小さなプレビュー。スマホのメモリを守るため1枚ずつ順番に作る。
+  // HEIC など標準で読めない形式は、プレビューのためだけに外部の変換部品を読み込まない。
+  let previewChain = Promise.resolve();
+  function queuePreview(photo, node) {
+    previewChain = previewChain.then(() => makePreview(photo, node)).catch(() => {});
+  }
+
+  async function makePreview(photo, node) {
+    if (photo.removed) return;
+    const placeholder = node.querySelector(".preview-placeholder");
+    let decoded;
+    let canvas;
+    try {
+      decoded = await decodeImage(photo.file);
+      const edge = 160;
+      const scale = Math.min(1, edge / Math.max(decoded.width, decoded.height));
+      const width = Math.max(1, Math.round(decoded.width * scale));
+      const height = Math.max(1, Math.round(decoded.height * scale));
+      canvas = draw(decoded.image, width, height, false);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, jpeg, 0.8));
+      if (!blob || photo.removed) return;
+      photo.previewUrl = URL.createObjectURL(blob);
+      const img = node.querySelector(".preview");
+      img.src = photo.previewUrl;
+      img.hidden = false;
+      placeholder.hidden = true;
+      node.querySelector(".preview-button").disabled = false;
+    } catch {
+      placeholder.textContent = /\.hei[cf]$/i.test(photo.file.name) ? "HEIC" : "表示不可";
+    } finally {
+      if (canvas) releaseCanvas(canvas);
+      if (decoded) decoded.close();
+    }
+  }
+
+  let largeUrl = null;
+  const previewDialog = $("preview-dialog");
+  const previewLarge = $("preview-large");
+  function closeLarge() {
+    previewLarge.removeAttribute("src");
+    if (largeUrl) URL.revokeObjectURL(largeUrl);
+    largeUrl = null;
+  }
+  previewDialog.addEventListener("close", closeLarge);
+  previewDialog.addEventListener("click", (event) => {
+    if (event.target === previewDialog) previewDialog.close();
+  });
+
+  function showPreview(photo) {
+    if (!photo.previewUrl) return;
+    closeLarge();
+    // 大きい表示は元のファイルをそのまま見せる（ブラウザが向きを反映して縮小表示する）。
+    largeUrl = URL.createObjectURL(photo.file);
+    previewLarge.src = largeUrl;
+    previewLarge.alt = photo.file.name;
+    $("preview-caption").textContent = `${photo.file.name}（${sizeLabel(photo.file.size)}）`;
+    if (typeof previewDialog.showModal === "function") previewDialog.showModal();
+    else window.open(largeUrl, "_blank");
   }
 
   function selectionStatus(skipped = 0) {

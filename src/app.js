@@ -157,7 +157,7 @@
     filesInput.disabled = value;
     dropZone.querySelector("label").setAttribute("aria-disabled", String(value));
     $("settings").disabled = value;
-    for (const button of selectedList.querySelectorAll("button")) button.disabled = value;
+    for (const button of selectedList.querySelectorAll("button:not(.preview-button)")) button.disabled = value;
     updateActions();
   }
 
@@ -187,11 +187,18 @@
       gps.then((found) => {
         if (found) detail.textContent = `${sizeLabel(file.size)} ／ 位置情報あり`;
       });
-      const photo = { file, gps };
-      const remove = node.querySelector("button");
+      const photo = { file, gps, previewUrl: null, removed: false };
+      const previewButton = node.querySelector(".preview-button");
+      previewButton.setAttribute("aria-label", `${file.name} を大きく表示`);
+      previewButton.addEventListener("click", () => showPreview(photo));
+      queuePreview(photo, node);
+      const remove = node.querySelector("button:not(.preview-button)");
       remove.setAttribute("aria-label", `${file.name} を選択から削除`);
       remove.addEventListener("click", () => {
         photos.splice(photos.indexOf(photo), 1);
+        photo.removed = true;
+        if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl);
+        photo.previewUrl = null;
         node.remove();
         updateActions();
         selectionStatus();
@@ -201,6 +208,66 @@
     }
     updateActions();
     selectionStatus(skipped);
+  }
+
+  // 選んだ写真の小さなプレビュー。スマホのメモリを守るため1枚ずつ順番に作る。
+  // HEIC など標準で読めない形式は、プレビューのためだけに外部の変換部品を読み込まない。
+  let previewChain = Promise.resolve();
+  function queuePreview(photo, node) {
+    previewChain = previewChain.then(() => makePreview(photo, node)).catch(() => {});
+  }
+
+  async function makePreview(photo, node) {
+    if (photo.removed) return;
+    const placeholder = node.querySelector(".preview-placeholder");
+    let decoded;
+    let canvas;
+    try {
+      decoded = await decodeImage(photo.file);
+      const edge = 160;
+      const scale = Math.min(1, edge / Math.max(decoded.width, decoded.height));
+      const width = Math.max(1, Math.round(decoded.width * scale));
+      const height = Math.max(1, Math.round(decoded.height * scale));
+      canvas = draw(decoded.image, width, height, false);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, jpeg, 0.8));
+      if (!blob || photo.removed) return;
+      photo.previewUrl = URL.createObjectURL(blob);
+      const img = node.querySelector(".preview");
+      img.src = photo.previewUrl;
+      img.hidden = false;
+      placeholder.hidden = true;
+      node.querySelector(".preview-button").disabled = false;
+    } catch {
+      placeholder.textContent = /\.hei[cf]$/i.test(photo.file.name) ? "HEIC" : "表示不可";
+    } finally {
+      if (canvas) releaseCanvas(canvas);
+      if (decoded) decoded.close();
+    }
+  }
+
+  let largeUrl = null;
+  const previewDialog = $("preview-dialog");
+  const previewLarge = $("preview-large");
+  function closeLarge() {
+    previewLarge.removeAttribute("src");
+    if (largeUrl) URL.revokeObjectURL(largeUrl);
+    largeUrl = null;
+  }
+  previewDialog.addEventListener("close", closeLarge);
+  previewDialog.addEventListener("click", (event) => {
+    if (event.target === previewDialog) previewDialog.close();
+  });
+
+  function showPreview(photo) {
+    if (!photo.previewUrl) return;
+    closeLarge();
+    // 大きい表示は元のファイルをそのまま見せる（ブラウザが向きを反映して縮小表示する）。
+    largeUrl = URL.createObjectURL(photo.file);
+    previewLarge.src = largeUrl;
+    previewLarge.alt = photo.file.name;
+    $("preview-caption").textContent = `${photo.file.name}（${sizeLabel(photo.file.size)}）`;
+    if (typeof previewDialog.showModal === "function") previewDialog.showModal();
+    else window.open(largeUrl, "_blank");
   }
 
   function selectionStatus(skipped = 0) {
