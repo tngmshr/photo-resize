@@ -2,16 +2,19 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
-import { crc32 as referenceCrc32 } from "node:zlib";
+import { crc32 as referenceCrc32, deflateRawSync, inflateRawSync } from "node:zlib";
 
 const html = await readFile(new URL("../photo-resize.html", import.meta.url), "utf8");
 const coreScript = html.match(/<script id="core">([\s\S]*?)<\/script>/);
 assert.ok(coreScript, 'photo-resize.html に <script id="core"> が必要');
 const core = runInNewContext(coreScript[1] + "\nPhotoResizeCore;", {
-  Blob, TextEncoder, Uint8Array, RangeError, btoa,
+  Blob, TextEncoder, TextDecoder, Uint8Array, RangeError, btoa,
 }, { filename: "photo-resize.html（core）" });
 
-const { computeSize, fitCanvasSize, fitByteLimit, outputName, uniqueName, crc32, createZip, hasJpegGps, base64Chunks } = core;
+const {
+  computeSize, fitCanvasSize, fitByteLimit, outputName, uniqueName, crc32, createZip, hasJpegGps, base64Chunks,
+  readJpegExif, exifDateTime, dateParts, folderOf, safeFolder, readZip, shareOfBudget, photoBudget, csvText,
+} = core;
 const utf8 = (text) => new TextEncoder().encode(text);
 
 test("Android 転送の Base64 は128 KiBずつに分かれ、元のバイト列に戻せる", async () => {
@@ -157,4 +160,114 @@ test("検証用ファイルで JPEG の GPS を検出し、壊れた EXIF を安
   assert.equal(await hasJpegGps(new Blob([jpeg])), true);
   assert.equal(await hasJpegGps(new Blob([jpeg.subarray(0, 30)])), false);
   assert.equal(await hasJpegGps(new Blob([utf8("not jpeg")])), false);
+});
+
+// 撮影日時（DateTimeOriginal）だけを持つ、最小の EXIF 入り JPEG を作る。
+function jpegWithDate(text) {
+  const tiff = Buffer.alloc(44 + 20);
+  tiff.write("MM", 0, "latin1");
+  tiff.writeUInt16BE(42, 2);
+  tiff.writeUInt32BE(8, 4);
+  tiff.writeUInt16BE(1, 8); // IFD0: 撮影情報の表へのポインタ1件
+  tiff.writeUInt16BE(0x8769, 10);
+  tiff.writeUInt16BE(4, 12);
+  tiff.writeUInt32BE(1, 14);
+  tiff.writeUInt32BE(26, 18);
+  tiff.writeUInt16BE(1, 26); // 撮影情報: DateTimeOriginal 1件
+  tiff.writeUInt16BE(0x9003, 28);
+  tiff.writeUInt16BE(2, 30);
+  tiff.writeUInt32BE(20, 32);
+  tiff.writeUInt32BE(44, 36);
+  tiff.write(text + "\0", 44, "latin1");
+  const payload = Buffer.concat([Buffer.from("Exif\0\0", "latin1"), tiff]);
+  const length = Buffer.alloc(2);
+  length.writeUInt16BE(payload.length + 2);
+  return Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe1]), length, payload, Buffer.from([0xff, 0xd9])]);
+}
+
+test("EXIF の撮影日時を読み、壊れた・ない場合は null を返す", async () => {
+  const exif = await readJpegExif(new Blob([jpegWithDate("2026:12:01 14:30:05")]));
+  assert.deepEqual({ ...exifDateTime(exif) }, { year: 2026, month: 12, day: 1, hour: 14, minute: 30, second: 5 });
+  assert.equal(exifDateTime(await readJpegExif(new Blob([jpegWithDate("0000:00:00 00:00:00")]))), null);
+  assert.equal(await readJpegExif(new Blob([utf8("not jpeg")])), null);
+  const fixture = await readFile(new URL("./fixtures/orientation-6-gps.jpg", import.meta.url));
+  assert.equal(await hasJpegGps(new Blob([fixture])), true);
+  assert.doesNotThrow(() => exifDateTime(new ArrayBuffer(3)));
+});
+
+test("撮影日時・連番・接頭語でファイル名を付ける", () => {
+  const date = { year: 2026, month: 12, day: 1, hour: 9, minute: 5, second: 7 };
+  assert.equal(outputName("IMG_1.HEIC", "image/jpeg", { mode: "date", date }), "20261201_090507.jpg");
+  assert.equal(outputName("IMG_1.jpg", "image/jpeg", { mode: "date", date, prefix: "現場A_" }), "現場A_20261201_090507.jpg");
+  assert.equal(outputName("IMG_1.jpg", "image/png", { mode: "serial", index: 0, total: 12 }), "001.png");
+  assert.equal(outputName("IMG_1.jpg", "image/png", { mode: "serial", index: 1233, total: 1500, prefix: "a/b" }), "a_b1234.png");
+  assert.equal(outputName("IMG_1.jpg", "image/jpeg", { mode: "original", prefix: "報告_" }), "報告_IMG_1_resized.jpg");
+  assert.deepEqual({ ...dateParts(new Date(2026, 0, 2, 3, 4, 5).getTime()) },
+    { year: 2026, month: 1, day: 2, hour: 3, minute: 4, second: 5 });
+});
+
+test("フォルダ名を取り出し、危ない区切りを除く", () => {
+  assert.equal(folderOf("現場A/2日目/IMG_1.jpg"), "現場A/2日目/");
+  assert.equal(folderOf("IMG_1.jpg"), "");
+  assert.equal(folderOf(String.raw`..\a:b/./c/x.jpg`), "a_b/c/");
+  assert.equal(safeFolder("/v1.0/"), "v1.0/");
+  const used = new Set();
+  assert.equal(uniqueName("v1.0/写真", used), "v1.0/写真");
+  assert.equal(uniqueName("v1.0/写真", used), "v1.0/写真_2");
+});
+
+test("フォルダ付きで作った ZIP を読み戻し、deflate と Shift_JIS 名の ZIP も読む", async () => {
+  const zip = await createZip([
+    { name: "a.jpg", data: utf8("one"), folder: "現場A/2日目/" },
+    { name: "a.jpg", data: utf8("two"), folder: "現場A/2日目/" },
+    { name: "b.jpg", data: utf8("three") },
+  ]);
+  const entries = await readZip(new Uint8Array(await zip.arrayBuffer()), inflateRawSync);
+  assert.deepEqual(Array.from(entries, (entry) => entry.path), ["現場A/2日目/a.jpg", "現場A/2日目/a_2.jpg", "b.jpg"]);
+  assert.deepEqual(Array.from(entries, (entry) => Buffer.from(entry.data).toString()), ["one", "two", "three"]);
+
+  // Windows の「送る→圧縮フォルダー」と同じく、UTF-8 の印なし・Shift_JIS 名・deflate の ZIP を組み立てる。
+  const name = Buffer.from([0x8e, 0xca, 0x90, 0x5e, 0x2f, 0x61, 0x2e, 0x6a, 0x70, 0x67]); // 写真/a.jpg
+  const content = Buffer.from("deflated content ".repeat(20));
+  const packed = deflateRawSync(content);
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(8, 8);
+  local.writeUInt32LE(packed.length, 18);
+  local.writeUInt32LE(content.length, 22);
+  local.writeUInt16LE(name.length, 26);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(8, 10);
+  central.writeUInt16LE((10 << 11) | (20 << 5) | 15, 12); // 10:20:30
+  central.writeUInt16LE(((2026 - 1980) << 9) | (12 << 5) | 1, 14); // 2026-12-01
+  central.writeUInt32LE(packed.length, 20);
+  central.writeUInt32LE(content.length, 24);
+  central.writeUInt16LE(name.length, 28);
+  const directoryStart = 30 + name.length + packed.length;
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(46 + name.length, 12);
+  end.writeUInt32LE(directoryStart, 16);
+  const windowsZip = Buffer.concat([local, name, packed, central, name, end]);
+  const [entry] = await readZip(new Uint8Array(windowsZip), inflateRawSync);
+  assert.equal(entry.path, "写真/a.jpg");
+  assert.equal(Buffer.from(entry.data).toString(), content.toString());
+  assert.equal(entry.modified.getHours(), 10);
+  assert.equal(entry.modified.getDate(), 1);
+  await assert.rejects(readZip(utf8("not a zip")), { name: "ZipRead" });
+});
+
+test("合計容量を未着手の枚数で分け、余りを後に回す", () => {
+  assert.equal(photoBudget(10 * 1024 * 1024, 10), 10 * 1024 * 1024 - 22 - 3000);
+  assert.equal(shareOfBudget(1000, 4), 250);
+  assert.equal(shareOfBudget(1000, 4, 100), 100);
+  assert.equal(shareOfBudget(-50, 3), 1);
+});
+
+test("CSV は BOM 付きで、区切り文字と数式を安全に書く", () => {
+  const text = csvText([["名前", "容量"], ['a,"b"', 12.5], ["=SUM(A1)", null]]);
+  assert.equal(text, '﻿名前,容量\r\n"a,""b""",12.5\r\n\'=SUM(A1),\r\n');
 });

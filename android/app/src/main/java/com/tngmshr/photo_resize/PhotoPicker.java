@@ -28,7 +28,9 @@ final class PhotoPicker extends WebChromeClient {
     public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
         cancel();
         pending = callback;
-        Intent intent = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*");
+        // 写真と ZIP（中の写真を取り出して処理する）を選べるようにする。
+        Intent intent = new Intent(Intent.ACTION_GET_CONTENT).setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"image/*", "application/zip", "application/x-zip-compressed"});
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         try {

@@ -417,6 +417,71 @@
       white-space: pre-line;
     }
 
+    /* v1.2 で追加した部品 */
+    .photo-actions {
+      display: flex;
+      gap: .35rem;
+    }
+
+    .preview {
+      transition: transform .15s;
+    }
+
+    .file-folder {
+      color: var(--muted);
+      font-size: .8rem;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: .4rem;
+    }
+
+    .row input[type="text"], .row select {
+      min-width: 0;
+      flex: 1 1 8rem;
+    }
+
+    .preset-bar {
+      margin-bottom: .75rem;
+      padding-bottom: .65rem;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .total-row {
+      margin-top: .5rem;
+    }
+
+    .total-row input {
+      width: 6rem;
+    }
+
+    .version-button {
+      padding: .1rem .4rem;
+      min-height: 0;
+      font-size: .8rem;
+    }
+
+    #changelog-dialog {
+      max-width: min(36rem, calc(100% - 2rem));
+    }
+
+    #changelog-dialog h3 {
+      margin: .9rem 0 .2rem;
+      font-size: .95rem;
+    }
+
+    #changelog-dialog ul {
+      margin: 0;
+      padding-left: 1.2rem;
+    }
+
+    .result.pending {
+      opacity: .6;
+    }
+
     @media (max-width: 47rem) {
       .workspace {
         grid-template-columns: minmax(0, 1fr);
@@ -438,7 +503,7 @@
   <header class="site-header">
     <div class="header-inner">
       <h1>写真リサイズ</h1>
-      <span class="version" id="version"></span>
+      <button type="button" class="version version-button" id="version" aria-label="更新履歴を表示"></button>
     </div>
   </header>
 
@@ -447,11 +512,16 @@
       <section class="panel" aria-labelledby="photos-title">
         <h2 id="photos-title">写真</h2>
         <div id="drop-zone" class="drop-zone">
-          <input class="sr-only" id="photo-files" type="file" accept="image/*" multiple>
-          <label class="button" for="photo-files">写真を選択</label>
-          <p class="drop-hint hint">ドラッグ＆ドロップ可</p>
+          <input class="sr-only" id="photo-files" type="file" accept="image/*,.zip,application/zip" multiple>
+          <label class="button" for="photo-files">写真・ZIPを選択</label>
+          <input class="sr-only" id="folder-files" type="file" webkitdirectory multiple>
+          <label class="button" for="folder-files" id="folder-label">フォルダを選択</label>
+          <p class="drop-hint hint">フォルダ・ZIPもドラッグ＆ドロップ可</p>
         </div>
-        <p id="selection-status" class="status" role="status">0枚選択</p>
+        <div class="row">
+          <p id="selection-status" class="status" role="status">0枚選択</p>
+          <button type="button" id="clear-photos" hidden>すべて外す</button>
+        </div>
         <ul class="file-list" id="selected-files" aria-label="選んだ写真" hidden></ul>
       </section>
 
@@ -459,6 +529,20 @@
         <h2 id="settings-title">リサイズ設定</h2>
         <form id="resize-form">
           <fieldset id="settings">
+            <div class="preset-bar">
+              <div class="row">
+                <label class="control-label" for="preset-select">保存した設定</label>
+                <select id="preset-select">
+                  <option value="">（選ぶと切り替え）</option>
+                </select>
+                <button type="button" id="delete-preset" disabled>削除</button>
+              </div>
+              <div class="row">
+                <input id="preset-name" type="text" maxlength="30" placeholder="名前（例: メール用）" aria-label="保存する設定の名前">
+                <button type="button" id="save-preset">今の設定を保存</button>
+              </div>
+            </div>
+
             <fieldset class="setting">
               <legend>サイズ</legend>
               <div class="size-modes">
@@ -487,6 +571,28 @@
                 <button id="clear-capacity" type="button" aria-label="容量上限を解除">解除</button>
               </div>
               <div class="presets" id="cap-presets" aria-label="容量上限のプリセット"></div>
+              <div class="row total-row">
+                <label for="total-capacity">全体の合計</label>
+                <input id="total-capacity" type="number" min="0.01" step="any" inputmode="decimal" placeholder="上限なし">
+                <span>MB 以内</span>
+              </div>
+              <p class="hint" id="total-hint" hidden>メール添付の上限などに合わせて、全体が収まるように1枚ずつ縮めます。</p>
+            </fieldset>
+
+            <fieldset class="setting">
+              <legend>ファイル名</legend>
+              <div class="row">
+                <select id="naming" aria-label="ファイル名の付け方">
+                  <option value="original">元の名前_resized</option>
+                  <option value="date">撮影日時（20261201_143005）</option>
+                  <option value="serial">連番（001, 002 …）</option>
+                </select>
+              </div>
+              <div class="row">
+                <label for="prefix">先頭に付ける文字</label>
+                <input id="prefix" type="text" maxlength="40" placeholder="例: 現場A_">
+              </div>
+              <label class="choice"><input type="checkbox" id="keep-folders" checked>ZIP の中もフォルダ分けを保つ</label>
             </fieldset>
 
             <div class="setting format-settings">
@@ -516,6 +622,8 @@
     <section class="panel" aria-labelledby="results-title">
       <div class="results-header">
         <h2 id="results-title">処理結果</h2>
+        <button id="stop" type="button" hidden>中止</button>
+        <button id="save-csv" type="button" hidden>一覧表(CSV)</button>
         <button id="share-all" type="button" hidden>一括共有</button>
         <button id="save-zip" type="button" hidden>ZIPで一括保存</button>
       </div>
@@ -533,10 +641,19 @@
         <span class="preview-placeholder">読込中</span>
         <img class="preview" alt="" hidden>
       </button>
-      <div><p class="file-name"></p><p class="file-detail"></p></div>
-      <button type="button" class="remove-photo">削除</button>
+      <div><p class="file-folder" hidden></p><p class="file-name"></p><p class="file-detail"></p></div>
+      <div class="photo-actions">
+        <button type="button" class="rotate-photo">回転</button>
+        <button type="button" class="remove-photo">削除</button>
+      </div>
     </li>
   </template>
+
+  <dialog id="changelog-dialog" aria-label="更新履歴">
+    <h2>更新履歴</h2>
+    <div id="changelog"></div>
+    <form method="dialog"><button type="submit">閉じる</button></form>
+  </dialog>
 
   <dialog id="preview-dialog" aria-label="写真のプレビュー">
     <img id="preview-large" alt="">
@@ -563,7 +680,34 @@
 
   <script id="settings-values">
     // 設定値
-    const VERSION = "1.1";
+    const VERSION = "1.2";
+    // 更新履歴（画面の版数を押すと表示）。CHANGELOG.md と同じ内容にする。新しい版を先頭に足す。
+    const CHANGELOG = [
+      {
+        version: "1.2", date: "2026-12-01", items: [
+          "フォルダごと処理（サブフォルダも含む）。ZIP の中も同じフォルダ分けで保存",
+          "ZIP ファイルをそのまま読み込み、中の写真を処理",
+          "全体の合計容量の上限を指定可能",
+          "ファイル名を撮影日時・連番から選択、先頭に付ける文字を指定可能",
+          "よく使う設定を名前を付けて保存",
+          "複数枚を同時に処理して高速化、途中で中止可能",
+          "処理結果の一覧表（CSV）を保存",
+          "写真ごとの回転ボタン",
+          "更新履歴の表示（この画面）",
+        ],
+      },
+      {
+        version: "1.1", date: "2026-11-28", items: [
+          "業務ツール向けの落ち着いた見た目と文言に変更",
+          "選んだ写真のプレビュー（押すと拡大）",
+          "Android アプリ版を追加",
+        ],
+      },
+      { version: "1.0", date: "2026-11-28", items: ["最初の版（寸法・容量上限・形式の指定、ZIP 一括保存、位置情報の削除）"] },
+    ];
+    // 同時に処理する枚数の上限（パソコン／スマホ）。
+    const PARALLEL_DESKTOP = 3;
+    const PARALLEL_MOBILE = 2;
     const DEFAULT_LONG_SIDE = 1600;
     const DEFAULT_PERCENT = 50;
     const LONG_SIDE_PRESETS = [640, 1024, 1280, 1600, 1920, 2048];
@@ -589,13 +733,13 @@
 
       // 1. 写真の読み込み
 
-      // JPEG の EXIF から緯度と経度の項目を確認する。
-      function exifHasGps(buffer) {
+      // EXIF の項目表を読むための関数をまとめて返す。EXIF でなければ null を返す。
+      function exifReader(buffer) {
         const view = new DataView(buffer);
-        if (view.byteLength < 14 || view.getUint32(0) !== 0x45786966 || view.getUint16(4) !== 0) return false;
+        if (view.byteLength < 14 || view.getUint32(0) !== 0x45786966 || view.getUint16(4) !== 0) return null;
         const start = 6;
         const byteOrder = view.getUint16(start);
-        if (byteOrder !== 0x4949 && byteOrder !== 0x4d4d) return false;
+        if (byteOrder !== 0x4949 && byteOrder !== 0x4d4d) return null;
         const little = byteOrder === 0x4949;
         // EXIF のバイト順で16ビットの数値を読む。
         function read16(offset) {
@@ -606,7 +750,7 @@
         function read32(offset) {
           return view.getUint32(offset, little);
         }
-        if (read16(start + 2) !== 42) return false;
+        if (read16(start + 2) !== 42) return null;
 
         // EXIF の項目表から指定された番号の項目を探す。
         function findTag(relativeOffset, tag) {
@@ -621,10 +765,59 @@
           return -1;
         }
 
-        const pointer = findTag(read32(start + 4), 0x8825);
-        if (pointer < 0 || read16(pointer + 2) !== 4 || read32(pointer + 4) !== 1) return false;
-        const gps = read32(pointer + 8);
-        return findTag(gps, 2) >= 0 && findTag(gps, 4) >= 0;
+        // 別の項目表を指す項目（GPS・撮影情報）から、その表の位置を返す。
+        function pointer(relativeOffset, tag) {
+          const entry = findTag(relativeOffset, tag);
+          if (entry < 0 || read16(entry + 2) !== 4 || read32(entry + 4) !== 1) return -1;
+          return read32(entry + 8);
+        }
+
+        // 文字列の項目を読む。見つからなければ空文字を返す。
+        function text(relativeOffset, tag) {
+          const entry = findTag(relativeOffset, tag);
+          if (entry < 0 || read16(entry + 2) !== 2) return "";
+          const count = read32(entry + 4);
+          const offset = count <= 4 ? entry + 8 : start + read32(entry + 8);
+          if (offset + count > view.byteLength) return "";
+          let value = "";
+          for (let index = 0; index < count; index += 1) {
+            const code = view.getUint8(offset + index);
+            if (!code) break;
+            value += String.fromCharCode(code);
+          }
+          return value;
+        }
+
+        return { ifd0: read32(start + 4), findTag, pointer, text };
+      }
+
+      // JPEG の EXIF から緯度と経度の項目を確認する。
+      function exifHasGps(buffer) {
+        const exif = exifReader(buffer);
+        if (!exif) return false;
+        const gps = exif.pointer(exif.ifd0, 0x8825);
+        return gps >= 0 && exif.findTag(gps, 2) >= 0 && exif.findTag(gps, 4) >= 0;
+      }
+
+      // EXIF の "2026:12:01 14:30:05" を日付の部品にする。読めなければ null を返す。
+      function parseExifDate(value) {
+        const match = /^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/.exec(value || "");
+        if (!match || match[1] === "0000") return null;
+        const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
+        return { year, month, day, hour, minute, second };
+      }
+
+      // EXIF の撮影日時（なければ更新日時）を返す。
+      function exifDateTime(buffer) {
+        try {
+          const exif = exifReader(buffer);
+          if (!exif) return null;
+          const details = exif.pointer(exif.ifd0, 0x8769);
+          const taken = details >= 0 ? exif.text(details, 0x9003) : "";
+          return parseExifDate(taken) || parseExifDate(exif.text(exif.ifd0, 0x0132));
+        } catch {
+          return null;
+        }
       }
 
       // Blob をバイト列として読み込む。
@@ -632,27 +825,36 @@
         return blob.arrayBuffer();
       }
 
-      // JPEG の先頭から EXIF を探し、位置情報があるか確認する。
-      async function hasJpegGps(file, readBlob = readArrayBuffer) {
+      // JPEG の先頭から EXIF の区画を探して返す。JPEG でない・EXIF がない場合は null。
+      async function readJpegExif(file, readBlob = readArrayBuffer) {
         const signature = new Uint8Array(await readBlob(file.slice(0, 2)));
-        if (signature[0] !== 0xff || signature[1] !== 0xd8) return false;
+        if (signature[0] !== 0xff || signature[1] !== 0xd8) return null;
         let offset = 2;
         while (offset + 2 <= file.size) {
           const header = new Uint8Array(await readBlob(file.slice(offset, offset + 4)));
           const marker = header[1];
-          if (header[0] !== 0xff || marker === 0xda || marker === 0xd9) return false;
+          if (header[0] !== 0xff || marker === 0xda || marker === 0xd9) return null;
           if (marker === 0xff) {
             offset += 1;
             continue;
           }
-          if (header.length < 4) return false;
+          if (header.length < 4) return null;
           const length = (header[2] << 8) | header[3];
           const next = offset + 2 + length;
-          if (length < 2 || next > file.size) return false;
-          if (marker === 0xe1 && exifHasGps(await readBlob(file.slice(offset + 4, next)))) return true;
+          if (length < 2 || next > file.size) return null;
+          if (marker === 0xe1) {
+            const buffer = await readBlob(file.slice(offset + 4, next));
+            if (exifReader(buffer)) return buffer;
+          }
           offset = next;
         }
-        return false;
+        return null;
+      }
+
+      // JPEG に位置情報があるか確認する。
+      async function hasJpegGps(file, readBlob = readArrayBuffer) {
+        const exif = await readJpegExif(file, readBlob);
+        return exif ? exifHasGps(exif) : false;
       }
 
       // 2. サイズの計算
@@ -732,16 +934,59 @@
       }
 
       // 元のファイル名を整え、出力形式に対応する拡張子を付ける。
-      function outputName(original, format) {
+      // naming を省略すると「元の名前_resized」。naming.mode は次のどれか。
+      //   "original": 接頭語＋元の名前_resized
+      //   "date":     接頭語＋撮影日時（例 20261201_143005）。naming.date に日付の部品を渡す
+      //   "serial":   接頭語＋連番（001 から。naming.index は 0 始まり、naming.total は全体の枚数）
+      function outputName(original, format, naming = { mode: "original" }) {
         const leaf = original.split(/[\\/]/).pop();
         const dot = leaf.lastIndexOf(".");
-        const stem = (dot > 0 ? leaf.slice(0, dot) : leaf)
-          .replace(/[<>:"|?*\u0000-\u001f]/g, "_")
-          .trim()
-          .replace(/[. ]+$/, "");
+        const stem = cleanName(dot > 0 ? leaf.slice(0, dot) : leaf);
         const extension = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[format];
         if (!extension) throw new RangeError("出力形式が正しくありません。");
-        return `${stem || "photo"}_resized.${extension}`;
+        const prefix = cleanName(naming.prefix || "", false);
+        let base = `${prefix}${stem || "photo"}_resized`;
+        if (naming.mode === "date" && naming.date) {
+          base = prefix + dateStamp(naming.date);
+        } else if (naming.mode === "serial") {
+          const digits = Math.max(3, String(naming.total || 1).length);
+          base = prefix + String((naming.index || 0) + 1).padStart(digits, "0");
+        }
+        return `${base}.${extension}`;
+      }
+
+      // ファイル名に使えない文字を "_" にし、末尾の点と空白を除く。
+      function cleanName(text, trimEnd = true) {
+        const cleaned = text.replace(/[<>:"|?*\\/\u0000-\u001f]/g, "_").trim();
+        return trimEnd ? cleaned.replace(/[. ]+$/, "") : cleaned;
+      }
+
+      // 日付の部品を 20261201_143005 の形にする。
+      function dateStamp(date) {
+        const two = (value) => String(value).padStart(2, "0");
+        return `${date.year}${two(date.month)}${two(date.day)}_${two(date.hour)}${two(date.minute)}${two(date.second)}`;
+      }
+
+      // JavaScript の日時（端末の時刻）を日付の部品にする。
+      function dateParts(time) {
+        const date = new Date(time);
+        return {
+          year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate(),
+          hour: date.getHours(), minute: date.getMinutes(), second: date.getSeconds(),
+        };
+      }
+
+      // "現場A/2日目/IMG_1.jpg" から "現場A/2日目/" を取り出す。ZIP 内で安全なフォルダ名にそろえる。
+      function folderOf(path) {
+        return safeFolder(path.replace(/\\/g, "/").split("/").slice(0, -1).join("/"));
+      }
+
+      // フォルダ名を区切りごとに整え、"a/b/" の形で返す。".." や空の区切りは除く。
+      function safeFolder(folder) {
+        const parts = folder.replace(/\\/g, "/").split("/")
+          .map((part) => cleanName(part))
+          .filter((part) => part && part !== "..");
+        return parts.length ? parts.join("/") + "/" : "";
       }
 
       // 同じ名前があれば末尾に連番を付ける。
@@ -751,9 +996,11 @@
           return candidate.normalize("NFC").toLowerCase();
         }
 
+        // フォルダ名の中の点は拡張子として扱わない。
         const dot = name.lastIndexOf(".");
-        const stem = dot > 0 ? name.slice(0, dot) : name;
-        const extension = dot > 0 ? name.slice(dot) : "";
+        const hasExtension = dot > name.lastIndexOf("/") + 1;
+        const stem = hasExtension ? name.slice(0, dot) : name;
+        const extension = hasExtension ? name.slice(dot) : "";
         let candidate = name;
         let index = 2;
         while (used.has(comparisonKey(candidate))) {
@@ -829,7 +1076,7 @@
         return error;
       }
 
-      // ファイルを無圧縮・UTF-8 名の ZIP にまとめる。
+      // ファイルを無圧縮・UTF-8 名の ZIP にまとめる。folder（例 "現場A/2日目/"）があればその中に入れる。
       async function createZip(entries, readBlob = readArrayBuffer) {
         const uint16Max = 0xffff;
         const uint32Max = 0xffffffff;
@@ -841,9 +1088,9 @@
         let offset = 0;
         let directoryLength = 0;
 
-        for (const { name, data } of entries) {
-          const safeName = name.replace(/[<>:"|?*\\/\u0000-\u001f]/g, "_").replace(/[. ]+$/, "") || "photo";
-          const filename = text.encode(uniqueName(safeName, used));
+        for (const { name, data, folder = "" } of entries) {
+          const safeName = cleanName(name) || "photo";
+          const filename = text.encode(uniqueName(safeFolder(folder) + safeName, used));
           const size = data instanceof Uint8Array ? data.byteLength : data.size;
           const nextOffset = offset + 30 + filename.length + size;
           if (filename.length > uint16Max || nextOffset >= uint32Max) {
@@ -869,6 +1116,123 @@
         return new Blob([...files, ...directory, end.buffer], { type: "application/zip" });
       }
 
+      // ZIP の読み込みで起きた問題を画面側に伝える。
+      function zipReadError(message) {
+        const error = new Error(message);
+        error.name = "ZipRead";
+        return error;
+      }
+
+      // deflate で圧縮されたデータを、ブラウザの機能で展開する。
+      async function inflateRaw(data) {
+        if (typeof DecompressionStream !== "function") throw zipReadError("このブラウザは圧縮されたZIPを展開できません。");
+        const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+        return new Uint8Array(await new Response(stream).arrayBuffer());
+      }
+
+      // ZIP 内の名前を読む。UTF-8 として読めなければ Shift_JIS（Windows 標準の ZIP）として読む。
+      function zipEntryName(raw, utf8Flag) {
+        if (!utf8Flag) {
+          try {
+            return new TextDecoder("utf-8", { fatal: true }).decode(raw);
+          } catch {
+            try {
+              return new TextDecoder("shift_jis").decode(raw);
+            } catch {
+              // Shift_JIS を読めない環境では、下の UTF-8 で読む。
+            }
+          }
+        }
+        return new TextDecoder("utf-8").decode(raw);
+      }
+
+      // ZIP の中身を { path, data, modified, error } の一覧にする。
+      // 無圧縮と deflate に対応。フォルダの項目は除く。読めない項目は error に理由を入れる。
+      async function readZip(bytes, inflate = inflateRaw) {
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        let end = -1;
+        for (let offset = bytes.length - 22; offset >= Math.max(0, bytes.length - 22 - 0xffff); offset -= 1) {
+          if (view.getUint32(offset, true) === 0x06054b50) {
+            end = offset;
+            break;
+          }
+        }
+        if (end < 0) throw zipReadError("ZIPファイルとして読めません。");
+        const count = view.getUint16(end + 10, true);
+        let offset = view.getUint32(end + 16, true);
+        if (count === 0xffff || offset === 0xffffffff) throw zipReadError("4GBを超える形式のZIPには対応していません。");
+        const entries = [];
+        for (let index = 0; index < count; index += 1) {
+          if (offset + 46 > bytes.length || view.getUint32(offset, true) !== 0x02014b50) {
+            throw zipReadError("ZIPファイルが壊れています。");
+          }
+          const flags = view.getUint16(offset + 8, true);
+          const method = view.getUint16(offset + 10, true);
+          const time = view.getUint16(offset + 12, true);
+          const date = view.getUint16(offset + 14, true);
+          const compressedSize = view.getUint32(offset + 20, true);
+          const nameLength = view.getUint16(offset + 28, true);
+          const local = view.getUint32(offset + 42, true);
+          const raw = bytes.subarray(offset + 46, offset + 46 + nameLength);
+          const path = zipEntryName(raw, (flags & 0x800) !== 0).replace(/\\/g, "/");
+          offset += 46 + nameLength + view.getUint16(offset + 30, true) + view.getUint16(offset + 32, true);
+          if (path.endsWith("/")) continue;
+          const modified = new Date(
+            ((date >> 9) & 0x7f) + 1980, ((date >> 5) & 0x0f) - 1, date & 0x1f,
+            time >> 11, (time >> 5) & 0x3f, (time & 0x1f) * 2,
+          );
+          const entry = { path, data: null, modified, error: "" };
+          entries.push(entry);
+          if (flags & 1) {
+            entry.error = "パスワード付きのため読めません";
+            continue;
+          }
+          if (local + 30 > bytes.length || view.getUint32(local, true) !== 0x04034b50) {
+            entry.error = "ZIP内のデータが壊れています";
+            continue;
+          }
+          const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+          const stored = bytes.subarray(start, start + compressedSize);
+          if (method === 0) {
+            entry.data = stored;
+          } else if (method === 8) {
+            try {
+              entry.data = await inflate(stored);
+            } catch {
+              entry.error = "ZIP内のデータを展開できません";
+            }
+          } else {
+            entry.error = "対応していない圧縮方式です";
+          }
+        }
+        return entries;
+      }
+
+      // 合計容量と一覧表
+
+      // 合計の上限から、次の写真に使える容量を決める。残りを未着手の枚数で等分する。
+      // 先に小さく収まった写真の余りは、後の写真に回る。1枚ごとの上限があれば小さい方を使う。
+      function shareOfBudget(availableBytes, remainingCount, perPhotoLimit = null) {
+        const share = Math.max(1, Math.floor(availableBytes / Math.max(1, remainingCount)));
+        return perPhotoLimit === null ? share : Math.min(share, perPhotoLimit);
+      }
+
+      // ZIP にまとめたときの見出し分（1枚あたり約300バイト）を差し引いた、写真に使える合計容量。
+      function photoBudget(totalBytes, count) {
+        return totalBytes - 22 - count * 300;
+      }
+
+      // 表を Excel で文字化けしない CSV（BOM 付き UTF-8）にする。
+      function csvText(rows) {
+        function cell(value) {
+          let text = String(value ?? "");
+          // 数式として実行されないように、= + - @ で始まる文字には ' を付ける。
+          if (typeof value === "string" && /^[=+\-@]/.test(text)) text = "'" + text;
+          return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+        }
+        return "﻿" + rows.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
+      }
+
       // Android へ渡す Blob を最大128 KiBずつ読み、区画ごとに Base64 に変換する。
       async function* base64Chunks(blob) {
         const chunkSize = 128 * 1024;
@@ -882,7 +1246,10 @@
         }
       }
 
-      return { computeSize, fitCanvasSize, fitByteLimit, outputName, uniqueName, crc32, createZip, hasJpegGps, base64Chunks };
+      return {
+        computeSize, fitCanvasSize, fitByteLimit, outputName, uniqueName, crc32, createZip, hasJpegGps, base64Chunks,
+        readJpegExif, exifDateTime, dateParts, folderOf, safeFolder, readZip, shareOfBudget, photoBudget, csvText,
+      };
     })();
   </script>
 
@@ -891,6 +1258,7 @@
 
     const {
       computeSize, fitCanvasSize, fitByteLimit, outputName, uniqueName, createZip, hasJpegGps, base64Chunks,
+      readJpegExif, exifDateTime, dateParts, folderOf, readZip, shareOfBudget, photoBudget, csvText,
     } = PhotoResizeCore;
 
     // HTML の id を指定して、画面の部品を取得する。
@@ -912,6 +1280,15 @@
     const previewDialog = element("preview-dialog");
     const previewLarge = element("preview-large");
     const resultList = element("results");
+    const folderInput = element("folder-files");
+    const totalCapacity = element("total-capacity");
+    const naming = element("naming");
+    const prefix = element("prefix");
+    const keepFolders = element("keep-folders");
+    const presetSelect = element("preset-select");
+    const presetName = element("preset-name");
+    const stopButton = element("stop");
+    const csvButton = element("save-csv");
 
     const MAX_CANVAS_SIDE = 8000;
     const MAX_CANVAS_PIXELS = 15_000_000;
@@ -920,6 +1297,8 @@
     const WEBP = "image/webp";
     const IMAGE_FORMATS = [JPEG, PNG, WEBP];
     const STORAGE_KEY = "photo-resize-settings-v1";
+    const PRESET_KEY = "photo-resize-presets-v1";
+    const IMAGE_NAME = /\.(heic|heif|jpe?g|png|webp|gif|bmp|tiff?|avif|svg|ico|jxl)$/i;
     const HEIC_MESSAGE = "HEICを開けません。通信を確認するか、写真をJPEGに変換して選び直してください。";
     const ZIP_READY_MESSAGE = "ZIP準備完了。「ZIPで一括保存」をもう一度押してください。";
 
@@ -931,6 +1310,9 @@
     let largeUrl = null;
     let dragDepth = 0;
     let preparedZip;
+    let stopRequested = false;
+    // 一覧表（CSV）の行。処理のたびに作り直す。
+    let reportRows = [];
 
     // 写真の読み込みとプレビュー（画面側）
 
@@ -1068,6 +1450,12 @@
     // 写真から小さいプレビューを作り、押すと拡大できるようにする。
     async function makePreview(photo, node) {
       if (photo.removed) return;
+      // 変換中はメモリを空けるため後回しにし、終わってから作る。
+      if (busy) {
+        photo.previewPending = true;
+        return;
+      }
+      photo.previewPending = false;
       const placeholder = node.querySelector(".preview-placeholder");
       let decoded;
       let canvas;
@@ -1237,9 +1625,54 @@
       }
     }
 
+    // 回転ボタンで指定した角度だけ、開いた写真を回した描画領域に置き換える。
+    function rotatePhoto(photo, degrees) {
+      if (!degrees) return photo;
+      const sideways = degrees === 90 || degrees === 270;
+      const width = sideways ? photo.height : photo.width;
+      const height = sideways ? photo.width : photo.height;
+      const size = fitCanvasSize(width, height, MAX_CANVAS_SIDE, MAX_CANVAS_PIXELS);
+      const canvas = document.createElement("canvas");
+      try {
+        canvas.width = size.width;
+        canvas.height = size.height;
+        const context = canvas.getContext("2d");
+        const scale = size.width / width;
+        context.translate(size.width / 2, size.height / 2);
+        context.rotate(degrees * Math.PI / 180);
+        context.scale(scale, scale);
+        context.imageSmoothingQuality = "high";
+        context.drawImage(photo.image, -photo.width / 2, -photo.height / 2, photo.width, photo.height);
+      } catch (cause) {
+        releaseCanvas(canvas);
+        photo.close();
+        const error = new Error("写真を回転できません。回転を戻すか、別の写真で試してください。", { cause });
+        error.name = "CanvasFailure";
+        throw error;
+      }
+      // 元の画像はここで不要になるので解放する。
+      photo.close();
+      return { image: canvas, width: size.width, height: size.height, close: () => releaseCanvas(canvas) };
+    }
+
+    // ファイル名に使う撮影日時。EXIF が無ければファイルの更新日時を使う。
+    async function shootingDate(file) {
+      try {
+        const exif = await readJpegExif(file, readBlob);
+        const date = exif && exifDateTime(exif);
+        if (date) return date;
+      } catch {
+        // EXIF を読めない写真は更新日時で名前を付ける。
+      }
+      return dateParts(file.lastModified || Date.now());
+    }
+
     // 写真を1枚処理する。WebP の書き出しが失敗した場合は JPEG を試す。
     async function processPhoto(entry, settings, usedNames) {
-      const photo = await openPhoto(entry.file);
+      const opened = await openPhoto(entry.file);
+      // 一覧に出す元の寸法は回転前の値にする。
+      const original = { width: opened.width, height: opened.height };
+      const photo = rotatePhoto(opened, entry.rotation);
       try {
         const requested = computeSize(photo.width, photo.height, settings.mode, settings.size);
         let { mime, notice } = outputFormat(entry.file, settings.format);
@@ -1252,11 +1685,19 @@
           notice = "WebPの書き出しに失敗したためJPEGに変換";
           output = await convertPhoto(photo, requested, mime, settings);
         }
+        const nameRule = { ...settings.naming, index: entry.index, total: entry.total };
+        if (nameRule.mode === "date") nameRule.date = await shootingDate(entry.file);
+        const folder = settings.keepFolders ? entry.folder : "";
+        // 同じフォルダの中だけで名前の重複を避ける。
+        const unique = uniqueName(folder + outputName(entry.file.name, mime, nameRule), usedNames);
         return {
           ...output,
-          name: uniqueName(outputName(entry.file.name, mime), usedNames),
-          originalWidth: photo.width,
-          originalHeight: photo.height,
+          name: unique.slice(folder.length),
+          folder,
+          source: entry.source,
+          index: entry.index,
+          originalWidth: original.width,
+          originalHeight: original.height,
           previewUrl: output.thumbnail ? URL.createObjectURL(output.thumbnail) : null,
           gps: await entry.gps,
           notice,
@@ -1323,39 +1764,140 @@
     // このブラウザに保存した設定を読み込む。無効な値は初期値に戻す。
     function restoreSettings() {
       try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-        if (!saved || typeof saved !== "object") return;
-        if (["long", "percent", "keep"].includes(saved.mode)) form.elements["size-mode"].value = saved.mode;
-        if ([...IMAGE_FORMATS, "same"].includes(saved.format)) {
-          format.value = saved.format === WEBP && !webpSupported ? JPEG : saved.format;
-        }
-        if (["KB", "MB"].includes(saved.unit)) unit.value = saved.unit;
-        for (const field of [longSide, percent, quality, capacity]) {
-          if (typeof saved[field.id] !== "string") continue;
-          const initial = field.value;
-          field.value = saved[field.id];
-          if (!field.validity.valid || (field !== capacity && !field.value)) field.value = initial;
-        }
+        applySnapshot(JSON.parse(localStorage.getItem(STORAGE_KEY)));
       } catch {
         // ストレージにアクセスできなくても、既定の設定で操作できる。
       }
     }
 
+    // 保存してあった設定を画面に戻す。無効な値は今の値のままにする。
+    function applySnapshot(saved) {
+      if (!saved || typeof saved !== "object") return;
+      if (["long", "percent", "keep"].includes(saved.mode)) form.elements["size-mode"].value = saved.mode;
+      if ([...IMAGE_FORMATS, "same"].includes(saved.format)) {
+        format.value = saved.format === WEBP && !webpSupported ? JPEG : saved.format;
+      }
+      if (["KB", "MB"].includes(saved.unit)) unit.value = saved.unit;
+      if (["original", "date", "serial"].includes(saved.naming)) naming.value = saved.naming;
+      if (typeof saved.keepFolders === "boolean") keepFolders.checked = saved.keepFolders;
+      // 空欄にできる欄（容量・合計・先頭の文字）は、保存が空なら空に戻す。
+      const optional = [capacity, totalCapacity, prefix];
+      for (const field of [longSide, percent, quality, capacity, totalCapacity, prefix]) {
+        if (typeof saved[field.id] !== "string") continue;
+        const initial = field.value;
+        field.value = saved[field.id];
+        if (!field.validity.valid || (!optional.includes(field) && !field.value)) field.value = initial;
+      }
+    }
+
+    // 今の設定を、保存用の値にまとめる。
+    function settingsSnapshot() {
+      return {
+        mode: currentMode(),
+        format: format.value,
+        unit: unit.value,
+        naming: naming.value,
+        keepFolders: keepFolders.checked,
+        [longSide.id]: longSide.value,
+        [percent.id]: percent.value,
+        [quality.id]: quality.value,
+        [capacity.id]: capacity.value,
+        [totalCapacity.id]: totalCapacity.value,
+        [prefix.id]: prefix.value,
+      };
+    }
+
     // 設定だけをブラウザに保存する。
     function saveSettings() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          mode: currentMode(),
-          format: format.value,
-          unit: unit.value,
-          [longSide.id]: longSide.value,
-          [percent.id]: percent.value,
-          [quality.id]: quality.value,
-          [capacity.id]: capacity.value,
-        }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(settingsSnapshot()));
       } catch {
         // ストレージが使えない場合は、この画面を開いている間だけ設定を保持する。
       }
+    }
+
+    // 名前を付けて保存した設定（[{ name, settings }]）を読む。
+    function loadPresets() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(PRESET_KEY));
+        return Array.isArray(saved) ? saved.filter((preset) => preset && typeof preset.name === "string") : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function storePresets(presets) {
+      try {
+        localStorage.setItem(PRESET_KEY, JSON.stringify(presets));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    // 保存した設定の選択肢を作り直す。
+    function renderPresets(selected = "") {
+      presetSelect.length = 1;
+      for (const preset of loadPresets()) presetSelect.add(new Option(preset.name, preset.name));
+      presetSelect.value = selected;
+      element("delete-preset").disabled = !presetSelect.value;
+    }
+
+    // 今の設定に名前を付けて保存する。同じ名前があれば上書きする。
+    function savePreset() {
+      const name = presetName.value.trim();
+      if (!name) {
+        presetName.setCustomValidity("保存する名前を入力してください。");
+        presetName.reportValidity();
+        return;
+      }
+      const presets = loadPresets().filter((preset) => preset.name !== name);
+      presets.push({ name, settings: settingsSnapshot() });
+      if (!storePresets(presets)) {
+        status("このブラウザでは設定を保存できません。");
+        return;
+      }
+      presetName.value = "";
+      renderPresets(name);
+      status("設定「" + name + "」を保存しました。");
+    }
+
+    // 選んだ設定に切り替える。
+    function choosePreset() {
+      const preset = loadPresets().find((item) => item.name === presetSelect.value);
+      element("delete-preset").disabled = !preset;
+      if (!preset) return;
+      applySnapshot(preset.settings);
+      settingsChanged();
+      status("設定「" + preset.name + "」に切り替えました。");
+    }
+
+    function deletePreset() {
+      const name = presetSelect.value;
+      if (!name) return;
+      storePresets(loadPresets().filter((preset) => preset.name !== name));
+      renderPresets();
+      status("設定「" + name + "」を削除しました。");
+    }
+
+    // 更新履歴のダイアログを表示する。
+    function showChangelog() {
+      const container = element("changelog");
+      container.textContent = "";
+      for (const release of CHANGELOG) {
+        const heading = document.createElement("h3");
+        heading.textContent = "v" + release.version + "（" + release.date + "）";
+        const list = document.createElement("ul");
+        for (const item of release.items) {
+          const line = document.createElement("li");
+          line.textContent = item;
+          list.append(line);
+        }
+        container.append(heading, list);
+      }
+      const dialog = element("changelog-dialog");
+      if (typeof dialog.showModal === "function") dialog.showModal();
+      else dialog.setAttribute("open", "");
     }
 
     // 指定方法に合う入力欄を表示し、選ばれたプリセットに印を付ける。
@@ -1371,6 +1913,7 @@
       quality.disabled = format.value === PNG || capacity.value !== "";
       element("quality-value").textContent = quality.value + "%";
       element("quality-hint").hidden = !capacity.value;
+      element("total-hint").hidden = !totalCapacity.value;
       for (const button of element("long-presets").querySelectorAll("button")) {
         button.setAttribute("aria-pressed", Number(button.dataset.value) === longSide.valueAsNumber);
       }
@@ -1384,6 +1927,8 @@
     // 入力が変わったときに表示と保存済みの設定を更新する。
     function settingsChanged() {
       capacity.setCustomValidity("");
+      totalCapacity.setCustomValidity("");
+      presetName.setCustomValidity("");
       updateSettings();
       saveSettings();
     }
@@ -1420,6 +1965,8 @@
       element("convert").disabled = busy || photos.length === 0;
       zipButton.hidden = results.length === 0;
       zipButton.disabled = busy;
+      csvButton.hidden = reportRows.length === 0;
+      csvButton.disabled = busy;
       if (androidBridge) {
         shareAllButton.hidden = results.length < 2;
         shareAllButton.disabled = busy;
@@ -1432,18 +1979,49 @@
     function setBusy(value) {
       busy = value;
       filesInput.disabled = value;
-      dropZone.querySelector("label").setAttribute("aria-disabled", String(value));
+      folderInput.disabled = value;
+      for (const label of dropZone.querySelectorAll("label")) label.setAttribute("aria-disabled", String(value));
       element("settings").disabled = value;
-      for (const button of selectedList.querySelectorAll(".remove-photo")) button.disabled = value;
+      element("clear-photos").disabled = value;
+      for (const button of selectedList.querySelectorAll(".remove-photo, .rotate-photo")) button.disabled = value;
       updateActions();
-      if (!value && androidBridge) importAndroidShares();
+      if (value) return;
+      // 変換中に後回しにしたプレビューを作る。
+      for (const photo of photos) {
+        if (photo.previewPending) queuePreview(photo, photo.node);
+      }
+      if (androidBridge) importAndroidShares();
     }
 
     // 選択中の枚数と、追加できなかったファイルの件数を表示する。
-    function selectionStatus(skipped = 0) {
+    function selectionStatus(skipped = 0, extra = "") {
       let message = photos.length + "枚選択";
       if (skipped) message += "、画像以外 " + skipped + "件を除外";
+      if (extra) message += "、" + extra;
       element("selection-status").textContent = message;
+      element("clear-photos").hidden = photos.length === 0;
+    }
+
+    // 選択中の写真をすべて外す。
+    function clearPhotos() {
+      if (busy) return;
+      for (const photo of photos) {
+        photo.removed = true;
+        if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl);
+      }
+      photos.length = 0;
+      selectedList.textContent = "";
+      updateActions();
+      selectionStatus();
+    }
+
+    // 回転ボタンで90度ずつ右に回す。プレビューは表示だけ回し、変換時に実際に回す。
+    function rotateSelected(photo, node) {
+      photo.rotation = (photo.rotation + 90) % 360;
+      node.querySelector(".preview").style.transform = photo.rotation ? "rotate(" + photo.rotation + "deg)" : "";
+      const button = node.querySelector(".rotate-photo");
+      button.textContent = photo.rotation ? "回転 " + photo.rotation + "°" : "回転";
+      button.setAttribute("aria-pressed", String(photo.rotation !== 0));
     }
 
     // 選択欄から1枚削除し、サムネイル用 URL を解放する。
@@ -1458,9 +2036,13 @@
     }
 
     // 選択欄に写真を1枚追加し、位置情報とプレビューを調べる。
-    function addSelectedPhoto(file) {
+    // folder は "現場A/1階/" のような元のフォルダ（無ければ ""）。
+    function addSelectedPhoto(file, folder = "") {
       const node = element("file-template").content.firstElementChild.cloneNode(true);
       node.querySelector(".file-name").textContent = file.name;
+      const folderLabel = node.querySelector(".file-folder");
+      folderLabel.hidden = !folder;
+      folderLabel.textContent = folder;
       const detail = node.querySelector(".file-detail");
       const size = sizeLabel(file.size);
       detail.textContent = size;
@@ -1468,10 +2050,14 @@
       gps.then(function (found) {
         if (found) detail.textContent = size + " ／ 位置情報あり";
       });
-      const photo = { file, gps, previewUrl: null, removed: false };
+      const source = folder ? folder.split("/")[0] : "";
+      const photo = { file, gps, folder, source, rotation: 0, previewUrl: null, removed: false, node };
       const previewButton = node.querySelector(".preview-button");
       previewButton.setAttribute("aria-label", file.name + " を大きく表示");
       previewButton.addEventListener("click", () => showPreview(photo));
+      const rotate = node.querySelector(".rotate-photo");
+      rotate.setAttribute("aria-label", file.name + " を右に90度回転");
+      rotate.addEventListener("click", () => rotateSelected(photo, node));
       const remove = node.querySelector(".remove-photo");
       remove.setAttribute("aria-label", file.name + " を選択から削除");
       remove.addEventListener("click", () => removePhoto(photo, node));
@@ -1480,19 +2066,98 @@
       queuePreview(photo, node);
     }
 
-    // 選択またはドロップされたファイルから、画像だけを一覧に追加する。
-    function addPhotos(files) {
+    function isImage(file) {
+      return file.type.startsWith("image/") || IMAGE_NAME.test(file.name);
+    }
+
+    function isZip(file) {
+      return /\.zip$/i.test(file.name) || /^application\/(x-)?zip/.test(file.type);
+    }
+
+    // ZIP の中の写真を、ZIP 名のフォルダの下に元のフォルダ分けのまま取り出す。
+    async function zipItems(file, folder) {
+      const stem = file.name.replace(/\.zip$/i, "") || "ZIP";
+      const entries = await readZip(new Uint8Array(await readBlob(file)));
+      const items = [];
+      let failed = 0;
+      for (const entry of entries) {
+        const leaf = entry.path.split("/").pop();
+        if (entry.error || !entry.data) {
+          if (IMAGE_NAME.test(leaf)) failed += 1;
+          continue;
+        }
+        const path = folder + stem + "/" + entry.path;
+        items.push({
+          file: new File([entry.data], leaf, { lastModified: entry.modified.getTime() }),
+          folder: folderOf(path),
+        });
+      }
+      return { items, failed };
+    }
+
+    // 選択・ドロップされたもの（{file, folder} の並び）から写真を一覧に追加する。ZIP は中を展開する。
+    async function addPhotos(list) {
       if (busy) return;
       let skipped = 0;
-      for (const file of files) {
-        if (file.type.startsWith("image/") || /\.(heic|heif|jpe?g|png|webp|gif|bmp|tiff?|avif|svg|ico|jxl)$/i.test(file.name)) {
-          addSelectedPhoto(file);
+      let zipFailures = 0;
+      const unreadable = [];
+      const items = Array.from(list, (item) => item instanceof File ? { file: item, folder: "" } : item);
+      if (items.some((item) => isZip(item.file))) selectionStatus(0, "ZIP を読み込み中");
+      for (const item of items) {
+        if (busy) break;
+        if (isZip(item.file)) {
+          try {
+            const unpacked = await zipItems(item.file, item.folder);
+            zipFailures += unpacked.failed;
+            for (const inner of unpacked.items) {
+              if (isImage(inner.file)) addSelectedPhoto(inner.file, inner.folder);
+              else skipped += 1;
+            }
+          } catch (error) {
+            console.warn("ZIPを読めません", item.file.name, error);
+            unreadable.push(item.file.name);
+          }
+        } else if (isImage(item.file)) {
+          addSelectedPhoto(item.file, item.folder);
         } else {
           skipped += 1;
         }
       }
       updateActions();
-      selectionStatus(skipped);
+      const notes = [];
+      if (zipFailures) notes.push("ZIP 内の写真 " + zipFailures + "件を展開できず除外（暗号化・非対応の圧縮）");
+      if (unreadable.length) notes.push("ZIP を読めません: " + unreadable.join("、"));
+      selectionStatus(skipped, notes.join("、"));
+    }
+
+    // フォルダ選択で得たファイルを、選んだフォルダからの相対パスつきで並べる。
+    function folderPickerItems(files) {
+      return Array.from(files, (file) => ({ file, folder: folderOf(file.webkitRelativePath || file.name) }));
+    }
+
+    // ドロップされたフォルダの中身を、サブフォルダも含めてたどる。
+    async function droppedItems(dataTransfer) {
+      const entries = Array.from(dataTransfer.items || [])
+        .map((item) => item.kind === "file" && typeof item.webkitGetAsEntry === "function" ? item.webkitGetAsEntry() : null);
+      // フォルダとしてたどれないブラウザでは、ファイルだけを扱う。
+      if (!entries.length || entries.some((entry) => !entry)) return Array.from(dataTransfer.files);
+      const items = [];
+      async function walk(entry) {
+        if (entry.isFile) {
+          const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+          items.push({ file, folder: folderOf(entry.fullPath.replace(/^\//, "")) });
+          return;
+        }
+        const reader = entry.createReader();
+        // readEntries は一度に最大100件ほどしか返さないので、空になるまで繰り返す。
+        while (true) {
+          const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+          if (!batch.length) break;
+          for (const child of batch) await walk(child);
+        }
+      }
+      for (const entry of entries) await walk(entry);
+      return items;
     }
 
     // 拡大表示が閉じたら、元写真への一時 URL を解放する。
@@ -1509,6 +2174,7 @@
       largeUrl = URL.createObjectURL(photo.file);
       previewLarge.src = largeUrl;
       previewLarge.alt = photo.file.name;
+      previewLarge.style.transform = photo.rotation ? "rotate(" + photo.rotation + "deg)" : "";
       element("preview-caption").textContent = photo.file.name + "（" + sizeLabel(photo.file.size) + "）";
       if (typeof previewDialog.showModal === "function") {
         previewDialog.showModal();
@@ -1525,9 +2191,14 @@
     // 写真選択、プレビューとドラッグ＆ドロップの操作を結び付ける。
     function bindPhotoActions() {
       filesInput.addEventListener("change", function () {
-        addPhotos(filesInput.files);
+        addPhotos(Array.from(filesInput.files));
         filesInput.value = "";
       });
+      folderInput.addEventListener("change", function () {
+        addPhotos(folderPickerItems(folderInput.files));
+        folderInput.value = "";
+      });
+      element("clear-photos").addEventListener("click", clearPhotos);
       previewDialog.addEventListener("close", closeLarge);
       previewDialog.addEventListener("click", function (event) {
         if (event.target === previewDialog) previewDialog.close();
@@ -1552,11 +2223,17 @@
         dragDepth = Math.max(0, dragDepth - 1);
         if (!dragDepth) dropZone.classList.remove("dragging");
       });
-      dropZone.addEventListener("drop", function (event) {
+      dropZone.addEventListener("drop", async function (event) {
         event.preventDefault();
         dragDepth = 0;
         dropZone.classList.remove("dragging");
-        addPhotos(event.dataTransfer.files);
+        if (busy) return;
+        try {
+          addPhotos(await droppedItems(event.dataTransfer));
+        } catch (error) {
+          console.warn("ドロップされたフォルダを読めません", error);
+          selectionStatus(0, "フォルダを読めません。「フォルダを選択」を使ってください");
+        }
       });
     }
 
@@ -1587,10 +2264,22 @@
       addShareAction(node.querySelector(".share-photo"), result);
     }
 
-    // 写真1枚分の成功または失敗を、処理結果の一覧に追加する。
-    function addResult(file, result, message) {
+    // 処理前の行を順番どおりに作っておき、終わった写真から中身を埋める。
+    function addPendingResult(file) {
       const node = element("result-template").content.firstElementChild.cloneNode(true);
-      node.querySelector(".file-name").textContent = result ? result.name : file.name;
+      node.classList.add("pending");
+      node.querySelector(".file-name").textContent = file.name;
+      node.querySelector(".result-size").textContent = "待機中";
+      node.querySelector(".result-bytes").hidden = true;
+      resultList.append(node);
+      return node;
+    }
+
+    // 写真1枚分の成功または失敗を、処理結果の行に表示する。
+    function fillResult(node, file, result, message) {
+      node.classList.remove("pending");
+      node.querySelector(".file-name").textContent = result ? result.folder + result.name : file.name;
+      node.querySelector(".result-bytes").hidden = false;
       if (result) {
         showSuccessfulResult(node, file, result);
       } else {
@@ -1600,7 +2289,6 @@
         node.querySelector(".result-size").hidden = true;
         node.querySelector(".result-bytes").hidden = true;
       }
-      resultList.append(node);
       updateActions();
     }
 
@@ -1610,6 +2298,7 @@
         if (result.previewUrl) URL.revokeObjectURL(result.previewUrl);
       }
       results.length = 0;
+      reportRows = [];
       preparedZip = null;
       resultList.textContent = "";
       updateActions();
@@ -1627,6 +2316,15 @@
           return null;
         }
       }
+      let totalBytes = null;
+      if (totalCapacity.value !== "") {
+        totalBytes = Math.floor(totalCapacity.valueAsNumber * 1024 ** 2);
+        if (!Number.isSafeInteger(totalBytes) || totalBytes < 1) {
+          totalCapacity.setCustomValidity("合計の上限が範囲外です。数値を見直してください。");
+          totalCapacity.reportValidity();
+          return null;
+        }
+      }
       const mode = currentMode();
       return {
         mode,
@@ -1634,7 +2332,31 @@
         quality: quality.valueAsNumber / 100,
         format: format.value,
         maxBytes,
+        totalBytes,
+        naming: { mode: naming.value, prefix: prefix.value },
+        keepFolders: keepFolders.checked,
       };
+    }
+
+    // 同時に処理する枚数。スマホはメモリが少ないので控えめにする。
+    function parallelCount() {
+      const mobile = Boolean(androidBridge) || matchMedia("(pointer: coarse)").matches;
+      const limit = mobile ? PARALLEL_MOBILE : PARALLEL_DESKTOP;
+      return Math.max(1, Math.min(limit, (navigator.hardwareConcurrency || 2) - 1));
+    }
+
+    // 一覧表（CSV）の1行を作る。
+    function reportRow(entry, result, message) {
+      const kb = (bytes) => Math.round(bytes / 102.4) / 10;
+      return [
+        entry.folder, entry.file.name,
+        result ? result.folder : "", result ? result.name : "",
+        result ? result.originalWidth + "x" + result.originalHeight : "",
+        result ? result.width + "x" + result.height : "",
+        kb(entry.file.size), result ? kb(result.data.size) : "",
+        result ? (result.metLimit ? "完了" : "容量超過") : (message === "中止" ? "中止" : "失敗"),
+        result ? [result.notice, result.gps ? "位置情報を削除" : ""].filter(Boolean).join("／") : (message === "中止" ? "" : message),
+      ];
     }
 
     // 一覧の写真を順番に変換し、1枚が失敗しても次の写真に進む。
@@ -1645,28 +2367,71 @@
       if (!settings) return;
       setBusy(true);
       clearResults();
+      stopRequested = false;
       const usedNames = new Set();
-      const total = photos.length;
+      const queue = photos.map((photo, index) => ({ ...photo, index, total: photos.length }));
+      const total = queue.length;
+      const rows = queue.map((entry) => addPendingResult(entry.file));
+      const outcomes = new Array(total);
+      // 合計の上限: 残りの容量を、まだ始めていない写真で均等に分ける。処理中の写真の分は予約しておく。
+      let budgetLeft = settings.totalBytes === null ? null : photoBudget(settings.totalBytes, total);
+      let reserved = 0;
+      let started = 0;
+      let finished = 0;
       if (typeof window.heic2any !== "function") heicScript = undefined;
-      try {
-        status("プレビュー準備中");
-        // プレビューと書き出しで大きな画像を同時に展開しない。
-        await previewChain;
-        for (const [index, entry] of photos.entries()) {
-          status((index + 1) + "/" + total + "枚 処理中");
+
+      async function worker() {
+        while (!stopRequested && started < total) {
+          const entry = queue[started];
+          started += 1;
+          let share = null;
+          if (budgetLeft !== null) {
+            share = shareOfBudget(budgetLeft - reserved, total - started + 1, settings.maxBytes);
+            reserved += share;
+          }
+          rows[entry.index].querySelector(".result-size").textContent = "処理中";
           // 写真ごとに画面を更新する時間を取る。
           await new Promise((resolve) => setTimeout(resolve, 0));
+          let result = null;
+          let message = "";
           try {
-            const result = await processPhoto(entry, settings, usedNames);
-            results.push(result);
-            addResult(entry.file, result);
+            const photoSettings = share === null ? settings : { ...settings, maxBytes: share };
+            result = await processPhoto(entry, photoSettings, usedNames);
           } catch (error) {
             console.warn("写真の処理に失敗", entry.file.name, error);
-            addResult(entry.file, null, photoErrorMessage(error));
+            message = photoErrorMessage(error);
           }
+          if (share !== null) {
+            reserved -= share;
+            if (result) budgetLeft -= result.data.size;
+          }
+          outcomes[entry.index] = { entry, result, message };
+          if (result) results.push(result);
+          fillResult(rows[entry.index], entry.file, result, message);
+          finished += 1;
+          status(finished + "/" + total + "枚 処理済み");
         }
-        showBatchSummary(total);
+      }
+
+      stopButton.hidden = false;
+      stopButton.disabled = false;
+      try {
+        status("準備中");
+        // プレビューと書き出しで大きな画像を同時に展開しない。
+        await previewChain;
+        const workers = Array.from({ length: Math.min(parallelCount(), total) }, worker);
+        await Promise.all(workers);
+        for (const [index, node] of rows.entries()) {
+          if (outcomes[index]) continue;
+          fillResult(node, queue[index].file, null, "中止したため処理していません");
+          outcomes[index] = { entry: queue[index], result: null, message: "中止" };
+        }
+        // 保存・一覧表は選んだ順にそろえる。
+        results.sort((a, b) => a.index - b.index);
+        reportRows = outcomes.map(({ entry, result, message }) => reportRow(entry, result, message));
+        showBatchSummary(total, settings.totalBytes);
       } finally {
+        stopButton.hidden = true;
         setBusy(false);
       }
     }
@@ -1679,13 +2444,51 @@
     }
 
     // 完了・失敗・容量超過を1行で表示する。
-    function showBatchSummary(total) {
+    function showBatchSummary(total, totalBytes = null) {
       const failures = total - results.length;
       const oversize = results.filter((result) => !result.metLimit).length;
       let message = results.length + "/" + total + "枚 完了";
-      if (failures) message += "、" + failures + "枚 失敗";
+      if (stopRequested) message += "（中止）";
+      if (failures) message += "、" + failures + "枚 失敗・未処理";
       if (oversize) message += "、" + oversize + "枚 容量超過";
+      if (totalBytes !== null) {
+        const sum = results.reduce((bytes, result) => bytes + result.data.size, 0);
+        message += "、合計 " + (sum / 1024 ** 2).toFixed(2) + " MB";
+        if (sum > totalBytes) message += "（合計の上限を超過。寸法か上限を見直してください）";
+      }
       status(message);
+    }
+
+    // 処理中の写真は最後まで仕上げ、まだ始めていない写真を止める。
+    function requestStop() {
+      stopRequested = true;
+      stopButton.disabled = true;
+      status("中止しています（処理中の写真が終わるまでお待ちください）");
+    }
+
+    // 一覧表（CSV）を保存する。
+    function saveReport() {
+      if (busy || !reportRows.length) return;
+      const header = ["元のフォルダ", "元のファイル", "保存先フォルダ", "保存したファイル", "元の寸法", "変換後の寸法",
+        "元の容量(KB)", "変換後の容量(KB)", "結果", "備考"];
+      const blob = new Blob([csvText([header, ...reportRows])], { type: "text/csv" });
+      download(blob, batchName() + "_一覧.csv");
+    }
+
+    // 保存するファイル名の元。1つのフォルダ・ZIP から選んだときはその名前を使う。
+    function batchName() {
+      const sources = new Set(results.map((result) => result.source));
+      const [only] = sources;
+      return sources.size === 1 && only ? only + "_resized" : "resized-photos";
+    }
+
+    // ZIP に入れる写真。1つのフォルダ・ZIP だけなら、そのフォルダ名の階層は ZIP 名に回す。
+    function zipEntries() {
+      const single = batchName() !== "resized-photos";
+      return results.map(function (result) {
+        const folder = single ? result.folder.slice(result.source.length + 1) : result.folder;
+        return { ...result, folder };
+      });
     }
 
     // 6. 保存・共有
@@ -1811,8 +2614,9 @@
     // ZIP を作って保存する。ブラウザが再クリックを求める場合は案内を表示する。
     async function saveZip() {
       if (busy || !results.length) return;
+      const zipName = batchName() + ".zip";
       if (preparedZip && !androidBridge) {
-        download(preparedZip, "resized-photos.zip");
+        download(preparedZip, zipName);
         if (element("progress").textContent === ZIP_READY_MESSAGE) status("ZIP保存開始");
         return;
       }
@@ -1820,13 +2624,13 @@
       setBusy(true);
       status("ZIP作成中");
       try {
-        if (!preparedZip) preparedZip = await createZip(results, readBlob);
+        if (!preparedZip) preparedZip = await createZip(zipEntries(), readBlob);
         if (androidBridge) {
           status("ZIP保存中");
-          const folder = await writeAndroidFiles([{ data: preparedZip, name: "resized-photos.zip" }], false);
+          const folder = await writeAndroidFiles([{ data: preparedZip, name: zipName }], false);
           status("保存しました: " + folder);
         } else if (navigator.userActivation && navigator.userActivation.isActive) {
-          download(preparedZip, "resized-photos.zip");
+          download(preparedZip, zipName);
           status(previousStatus);
         } else {
           status(ZIP_READY_MESSAGE);
@@ -1874,6 +2678,21 @@
       element("clear-capacity").addEventListener("click", clearCapacity);
       form.addEventListener("submit", resizeSelectedPhotos);
       zipButton.addEventListener("click", saveZip);
+      stopButton.addEventListener("click", requestStop);
+      csvButton.addEventListener("click", saveReport);
+      element("version").addEventListener("click", showChangelog);
+      renderPresets();
+      presetSelect.addEventListener("change", choosePreset);
+      element("save-preset").addEventListener("click", savePreset);
+      element("delete-preset").addEventListener("click", deletePreset);
+      presetName.addEventListener("keydown", function (event) {
+        // 名前欄の Enter で変換を始めず、設定を保存する。
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        savePreset();
+      });
+      // Android アプリ・フォルダ選択に対応しないブラウザでは「フォルダを選択」を隠す。
+      element("folder-label").hidden = Boolean(androidBridge) || !("webkitdirectory" in folderInput);
       bindPhotoActions();
       if (androidBridge) {
         window.importAndroidShares = importAndroidShares;

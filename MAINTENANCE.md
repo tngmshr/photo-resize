@@ -5,6 +5,7 @@
 | ファイル | 役割 |
 | --- | --- |
 | `photo-resize.html` | 正本とPC配布用。設定・画面・CSS・JavaScriptを収録 |
+| `CHANGELOG.md` | 版ごとの更新点。HTML内の `CHANGELOG` と同じ内容 |
 | `docs/index.html` | 正本のコピー。GitHub Pages用 |
 | `docs/sw.js` | PWAのオフライン用キャッシュと版数 |
 | `docs/manifest.webmanifest`、`docs/` 内の画像 | ホーム画面追加用の設定とアイコン |
@@ -19,6 +20,7 @@
 
 - **既定サイズ**　「設定値」ブロックの `DEFAULT_LONG_SIDE`（px）、`DEFAULT_PERCENT`（%）を変更。画質は `DEFAULT_QUALITY`（0〜100）。初期値の確認時は、保存済みの設定がないブラウザのプロファイルで開く。
 - **プリセット**　「設定値」の `LONG_SIDE_PRESETS` に長辺の数値を並べる。容量は `CAPACITY_PRESETS` の `value` と `unit`（`"KB"` または `"MB"`）を変更。
+- **同時に処理する枚数**　「設定値」の `PARALLEL_DESKTOP`（パソコン）、`PARALLEL_MOBILE`（スマホ）。増やすと速くなるが、メモリの少ない端末では失敗しやすくなる。
 - **サムネイル**　「設定値」の `PHOTO_PREVIEW_SIZE` が選択欄、`RESULT_PREVIEW_SIZE` が結果欄の生成時の長辺（px）。画面上の枠はCSSの `.preview-button` と `.thumbnail` で調整。
 - **文言**　画面に出ている文言をCtrl+Fで探す。ボタンや見出しはHTML、枚数やエラーなどの表示はJavaScript。ボタンの `id`、入力欄の `value` は画面の処理から参照するため、表示する文字だけを変更。
 - **色**　CSS冒頭の「配色」で、`--page`（背景）、`--surface`（パネル）、`--line`（枠）、`--accent`（アクセント）を変更。ダークモードはすぐ下の `prefers-color-scheme: dark` を編集。
@@ -29,6 +31,7 @@
 EdgeまたはChromeでHTMLを開く。F12を押し、「コンソール」を開いて操作を再現する。
 
 - ボタンが動かない場合は、再読み込み直後の赤いエラーを確認。右端の `photo-resize.html` を押すとエラーの箇所に移動する。
+- 設定の保存（プリセット）はブラウザの localStorage を使う。保存できない場合は、ブラウザがサイトデータを保存できる設定か確認する。
 - 写真が処理できない場合は「写真の処理に失敗」「HEICの変換に失敗」、保存できない場合は「ZIPの作成に失敗」「ZIPの保存に失敗」「写真の共有に失敗」の詳細を確認。
 - PWAのオフライン起動ができない場合は「オフライン用ワーカーの登録に失敗」を確認。開発者ツールの「アプリケーション」から「サービス ワーカー」と「キャッシュ ストレージ」を開き、現在の版数とキャッシュを確認。
 
@@ -45,6 +48,7 @@ node --test tests/
 ## 版を上げてPWAへ反映する
 
 1. `photo-resize.html` と `docs/sw.js` の `VERSION`、`android/app/build.gradle` の `versionName` を同じ新しい番号にする。HTML・マニフェスト・アイコンを変更して配布するときも版を上げる。
+   あわせて `photo-resize.html` の「設定値」にある `CHANGELOG` の先頭に新しい版の更新点を足し、`CHANGELOG.md` にも同じ内容を書く。
 2. リポジトリ直下で次のコマンドを実行。正本がWeb用とAndroid用にコピーされ、版数とSHA-256の一致が表示される。
 
    ```powershell
@@ -68,7 +72,7 @@ node --test tests/
 ## Android アプリのビルド
 
 1. HTMLを変えたら、必要に応じてHTML・Service Workerの `VERSION` とGradleの `versionName` をそろえ、上記の `update-docs.ps1` を実行する。
-2. 初回版の `versionCode` は `1`。次のAPKを配布するときは `android/app/build.gradle` の `versionCode` を前回より大きくする。
+2. `versionCode` は1.2で `2`。次のAPKを配布するときは `android/app/build.gradle` の `versionCode` を前回より大きくする。
 3. JDK 17以上とAndroid SDK Platform 36、Build Tools 36.0.0を用意する。JDKは下記のMicrosoft製か、Android Studioに同梱された対応バージョンを使う。SDKの場所は環境変数 `ANDROID_HOME` または `android/local.properties` の `sdk.dir` で指定する。
 4. リポジトリ直下で実行する。release版の署名には他の自作アプリと同じ `%USERPROFILE%\.android\debug.keystore` を使う。アップデート時も同じ鍵で署名する。
 
