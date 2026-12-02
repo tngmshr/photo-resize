@@ -9,7 +9,7 @@ powershell -NoProfile -Command ^
   "$folder = $env:PHOTO_RESIZE_FOLDER;" ^
   "$html = Join-Path $folder 'photo-resize.html';" ^
   "if (-not (Test-Path -LiteralPath $html -PathType Leaf)) { exit 1 };" ^
-  "$app = '--app=' + [Uri]::new($html).AbsoluteUri;" ^
+  "$appUrl = [Uri]::new($html).AbsoluteUri; $app = '--app=' + $appUrl;" ^
   "$edge = @(${env:ProgramFiles(x86)}, $env:ProgramFiles) | Where-Object { $_ } | ForEach-Object { Join-Path $_ 'Microsoft\Edge\Application\msedge.exe' } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1;" ^
   "if (-not $edge) {" ^
   "  foreach ($root in @('HKCU:\SOFTWARE', 'HKLM:\SOFTWARE', 'HKLM:\SOFTWARE\WOW6432Node')) {" ^
@@ -21,12 +21,12 @@ powershell -NoProfile -Command ^
   "try {" ^
   "  $desktop = [Environment]::GetFolderPath('Desktop');" ^
   "  $shortcutPath = Join-Path $desktop '写真リサイズ.lnk';" ^
-  "  if (Test-Path -LiteralPath $shortcutPath -PathType Leaf) { exit 0 };" ^
+  "  $shell = New-Object -ComObject WScript.Shell;" ^
+  "  $shortcut = $shell.CreateShortcut($shortcutPath);" ^
+  "  if ($shortcut.Arguments -cmatch '(?:^|\s)\x22?--app=\x22?(file://[^\s\x22]+)' -and $Matches[1] -ceq $appUrl) { exit 0 };" ^
   "  if (-not $edge) { exit 2 };" ^
   "  $icon = Join-Path $folder 'photo-resize.ico';" ^
   "  if (-not (Test-Path -LiteralPath $icon -PathType Leaf)) { $icon = $edge };" ^
-  "  $shell = New-Object -ComObject WScript.Shell;" ^
-  "  $shortcut = $shell.CreateShortcut($shortcutPath);" ^
   "  $shortcut.TargetPath = $edge;" ^
   "  $shortcut.Arguments = $app;" ^
   "  $shortcut.WorkingDirectory = $folder;" ^

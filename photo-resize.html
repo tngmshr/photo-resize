@@ -316,6 +316,14 @@
       margin-top: .45rem;
     }
 
+    .settings-order {
+      margin-bottom: .9rem;
+      padding: .5rem .6rem;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--subtle);
+    }
+
     .setting + .setting {
       margin-top: .9rem;
     }
@@ -380,13 +388,20 @@
       width: 6rem;
     }
 
+    .capacity-row .control-label {
+      min-width: 5rem;
+    }
+
     .capacity-row input {
-      flex: 1 1 6rem;
-      width: 6rem;
+      width: 7rem;
     }
 
     .capacity-row select {
       width: 4rem;
+    }
+
+    .capacity-group + .capacity-group {
+      margin-top: .65rem;
     }
 
     .format-settings > .control-label {
@@ -498,10 +513,6 @@
       margin-top: .5rem;
     }
 
-    .total-row input {
-      width: 6rem;
-    }
-
     .version-button {
       padding: .1rem .4rem;
       min-height: 0;
@@ -580,9 +591,15 @@
               <p class="hint" id="easy-custom" hidden>くわしくで変えた設定を使っています</p>
             </div>
             <div id="details-panel" role="tabpanel" aria-labelledby="details-tab" hidden>
+              <div class="settings-order">
+                <p class="control-label">決まる順番</p>
+                <p class="hint">① サイズ：まずサイズの指定に合わせて寸法を決めます。</p>
+                <p class="hint" id="capacity-order"></p>
+                <p class="hint">③ 上限に収まらないときだけ、さらに小さく縮めます。</p>
+              </div>
               <fieldset class="setting">
-                <legend>サイズ</legend>
-                <p class="hint section-hint">写真の縦横の大きさを指定します。</p>
+                <legend>1 サイズ</legend>
+                <p class="hint section-hint">写真の縦横の大きさを決めます。長辺は指定した大きさまで縮めます。元の写真が小さいときは拡大しません。</p>
                 <div class="size-modes">
                   <label class="choice"><input type="radio" name="size-mode" value="long" checked>長辺(px)</label>
                   <label class="choice"><input type="radio" name="size-mode" value="percent">倍率(%)</label>
@@ -599,27 +616,34 @@
               </fieldset>
 
               <fieldset class="setting">
-                <legend>容量の上限</legend>
-                <p class="hint section-hint">写真1枚ごと、または全体の合計の容量を指定します。</p>
-                <div class="capacity-row">
-                  <input id="capacity" aria-label="容量上限の数値" type="number" min="0.001" step="any" inputmode="decimal" placeholder="上限なし">
-                  <select id="capacity-unit" aria-label="容量の単位">
-                    <option value="KB">KB</option>
-                    <option value="MB">MB</option>
-                  </select>
-                  <button id="clear-capacity" type="button" aria-label="容量上限を解除">解除</button>
+                <legend>2 容量の上限</legend>
+                <p class="hint section-hint" id="capacity-section-hint"></p>
+                <div class="capacity-group">
+                  <div class="capacity-row">
+                    <label class="control-label" for="capacity">1枚ごと</label>
+                    <input id="capacity" type="number" min="0.001" step="any" inputmode="decimal" placeholder="上限なし" aria-describedby="capacity-hint">
+                    <select id="capacity-unit" aria-label="1枚ごとの上限の単位">
+                      <option value="KB">KB</option>
+                      <option value="MB">MB</option>
+                    </select>
+                    <button id="clear-capacity" type="button" aria-label="1枚ごとの上限を解除">解除</button>
+                  </div>
+                  <div class="presets" id="cap-presets" aria-label="1枚ごとの上限のプリセット"></div>
+                  <p class="hint" id="capacity-hint">1枚ずつ、この容量以下にします。</p>
                 </div>
-                <div class="presets" id="cap-presets" aria-label="容量上限のプリセット"></div>
-                <div class="row total-row">
-                  <label for="total-capacity">全体の合計</label>
-                  <input id="total-capacity" type="number" min="0.01" step="any" inputmode="decimal" placeholder="上限なし">
-                  <span>MB 以内</span>
+                <div class="capacity-group">
+                  <div class="capacity-row">
+                    <label class="control-label" for="total-capacity">全部の合計</label>
+                    <input id="total-capacity" type="number" min="0.01" step="any" inputmode="decimal" placeholder="上限なし" aria-describedby="total-unit total-hint">
+                    <span id="total-unit">MB 以内</span>
+                  </div>
+                  <p class="hint" id="total-hint">全部の合計が収まるよう、残りの容量を未処理の枚数で分けて1枚ずつの上限にします（メール1通の添付上限などに）。</p>
                 </div>
-                <p class="hint" id="total-hint" hidden>メール添付の上限などに合わせて、全体が収まるように1枚ずつ縮めます。</p>
+                <p class="hint" id="combined-capacity-hint" hidden>1枚ごとの上限と、合計から分けた1枚分の上限を比べ、厳しいほうを使います。</p>
               </fieldset>
 
               <fieldset class="setting format-settings">
-                <legend>形式と画質</legend>
+                <legend>3 形式と画質</legend>
                 <p class="hint section-hint">保存する画像の形式と、JPEG・WebP の画質を指定します。</p>
                 <label class="control-label" for="format">出力形式</label>
                 <select id="format">
@@ -635,7 +659,7 @@
                     <output for="quality" id="quality-value"></output>
                   </div>
                   <input type="range" id="quality" min="0" max="100" step="1">
-                  <p class="hint" id="quality-hint" hidden>容量上限に合わせて自動調整</p>
+                  <p class="hint" id="quality-hint" hidden>容量の上限を入れているため、画質は自動で決まります。上限を空欄にするとこのつまみが使えます。</p>
                 </div>
                 <label class="choice"><input type="checkbox" id="heic-enabled">HEIC を変換する（変換部品をインターネットから取得）</label>
               </fieldset>
@@ -752,6 +776,8 @@
           "フォルダの読み込みはドラッグ＆ドロップに統一",
           "パソコンでは HEIC の変換部品の取得を初期状態で停止",
           "Edge の専用ウィンドウで開く Windows 用 BAT とショートカットを追加",
+          "サイズ・容量の上限・画質が決まる順番を「くわしく」と設定の要約に表示",
+          "フォルダを移したとき、Windows 用ショートカットの参照先を更新",
         ],
       },
       {
@@ -1033,25 +1059,43 @@
         return `${base}.${extension}`;
       }
 
-      // サイズ、形式、容量、保存名の設定を、実行前に表示する1行にまとめる。
+      // 実行時に使う寸法・容量・画質と保存名の例をまとめる。
       function describeSettings(settings) {
-        const sizes = { long: `長辺${settings.size}px`, percent: `倍率${settings.size}%`, keep: "縮小しない" };
-        const formats = { "image/jpeg": "JPEG", "image/png": "PNG", "image/webp": "WebP", same: "元と同じ" };
-        const parts = [sizes[settings.mode], formats[settings.format]];
-        const limited = settings.maxBytes !== null || settings.totalBytes !== null;
-        if (settings.format !== "image/png") {
-          const quality = limited ? "画質自動調整" : "画質" + Math.round(settings.quality * 100);
-          parts[1] += "（" + (settings.format === "same" ? "JPEG・WebPは" : "") + quality + "）";
+        const sizes = {
+          long: `長辺${settings.size}pxまで縮める`,
+          percent: settings.size < 100 ? `縦横${settings.size}%に縮める` : "寸法はそのまま",
+          keep: "寸法はそのまま",
+        };
+        const formats = { "image/jpeg": "JPEG", "image/png": "PNG", "image/webp": "WebP", same: "元と同じ形式" };
+        const formatLabel = formats[settings.format];
+        const png = settings.format === "image/png";
+        const same = settings.format === "same";
+        const limits = [];
+        if (settings.maxBytes !== null) limits.push(`1枚${settings.capacityValue}${settings.capacityUnit}以内`);
+        if (settings.totalBytes !== null) limits.push(`合計${settings.totalCapacityValue}MB以内`);
+
+        let output;
+        if (limits.length) {
+          const notes = [];
+          if (limits.length === 2) notes.push("1枚ごとに厳しいほうを使う");
+          else if (settings.totalBytes !== null) notes.push("残りを未処理の枚数で分ける");
+          if (png) {
+            notes.push("寸法で調整");
+          } else {
+            notes.push(same ? "JPEG・WebPの画質は自動" : "画質は自動", "収まらなければさらに縮める");
+          }
+          output = `${formatLabel}で${limits.join("・")}（${notes.join("。")}）`;
+        } else {
+          const quality = `画質${Math.round(settings.quality * 100)}`;
+          if (png) output = `${formatLabel}で保存`;
+          else if (same) output = `${formatLabel}で保存（JPEG・WebPは${quality}）`;
+          else output = `${formatLabel} ${quality}で保存`;
         }
-        if (settings.maxBytes !== null) parts.push(`1枚${settings.capacityValue}${settings.capacityUnit}以内`);
-        if (settings.totalBytes !== null) parts.push(`合計${settings.totalCapacityValue}MB以内`);
-        if (!limited) parts.push("上限なし");
 
         const naming = { ...settings.naming, date: { year: 2026, month: 12, day: 1, hour: 14, minute: 30, second: 5 } };
-        const same = settings.format === "same";
         let name = outputName("元の名前", same ? "image/jpeg" : settings.format, naming);
         if (same) name = name.replace(/\.jpg$/, ".拡張子");
-        return "この設定だと：" + parts.join("・") + "　名前：" + name;
+        return `この設定だと：${sizes[settings.mode]}・${output}　名前：${name}`;
       }
 
       // ファイル名に使えない文字を "_" にし、末尾の点と空白を除く。
@@ -1896,7 +1940,7 @@
         const size = purpose.mode === "keep" ? "縮小しない" : `長辺${purpose.longSide}px`;
         const formatLabel = Array.from(format.options).find((option) => option.value === purpose.format).text;
         const limit = purpose.capacity === "" ? "容量の上限なし" : `1枚${purpose.capacity}${purpose.unit}以内`;
-        const qualityLabel = purpose.quality === undefined || purpose.format === PNG ? "" : `・画質${purpose.quality}`;
+        const qualityLabel = purpose.format === PNG ? "" : purpose.capacity !== "" ? "・画質は自動" : purpose.quality === undefined ? "" : `・画質${purpose.quality}`;
         hint.textContent = `${size}・${formatLabel}${qualityLabel}・${limit}`;
         copy.append(title, hint);
         label.append(radio, copy);
@@ -2110,12 +2154,21 @@
       element("percent-settings").hidden = percent.disabled;
       element("keep-hint").hidden = mode !== "keep";
       element("format-hint").hidden = webpSupported;
-      element("quality-settings").hidden = format.value === PNG;
-      const limited = capacity.value !== "" || totalCapacity.value !== "";
-      quality.disabled = format.value === PNG || limited;
-      element("quality-value").textContent = quality.value + "%";
+      const png = format.value === PNG;
+      const perPhotoLimited = capacity.value !== "";
+      const totalLimited = totalCapacity.value !== "";
+      const limited = perPhotoLimited || totalLimited;
+      element("capacity-order").textContent = png
+        ? "② 容量の上限：PNG は画質の設定がないため、寸法で調整します。"
+        : "② 容量の上限：指定時は上限内で一番きれいな画質に自動調整します（つまみは無効）。";
+      element("capacity-section-hint").textContent = png
+        ? "空欄なら上限なし。入れると寸法で調整します。"
+        : "空欄なら上限なし。入れると画質は自動になります。";
+      element("combined-capacity-hint").hidden = !perPhotoLimited || !totalLimited;
+      element("quality-settings").hidden = png;
+      quality.disabled = png || limited;
+      element("quality-value").textContent = limited ? "自動" : quality.value + "%";
       element("quality-hint").hidden = !limited;
-      element("total-hint").hidden = !totalCapacity.value;
       for (const button of element("long-presets").querySelectorAll("button")) {
         button.setAttribute("aria-pressed", Number(button.dataset.value) === longSide.valueAsNumber);
       }
@@ -2137,7 +2190,8 @@
       if (photo.rotation) ({ width, height } = fitCanvasSize(width, height, MAX_CANVAS_SIDE, MAX_CANVAS_PIXELS));
       const requested = computeSize(width, height, settings.mode, settings.size);
       const size = fitCanvasSize(requested.width, requested.height, MAX_CANVAS_SIDE, MAX_CANVAS_PIXELS);
-      return `例：${photo.file.name} ${photo.width}×${photo.height} → ${size.width}×${size.height}`;
+      const label = settings.maxBytes !== null || settings.totalBytes !== null ? "容量調整前の例" : "例";
+      return `${label}：${photo.file.name} ${photo.width}×${photo.height} → ${size.width}×${size.height}`;
     }
 
     // 実行ボタンの上に、今の設定と寸法の例を表示する。

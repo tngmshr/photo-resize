@@ -43,34 +43,66 @@ test("倍率、原寸、拡大しない境界、無効な値", () => {
   assert.throws(() => computeSize(0, 10, "keep"), RangeError);
 });
 
-test("長辺、固定画質、上限なし、元の名前を要約する", () => {
-  const settings = {
-    mode: "long", size: 1600, format: "image/jpeg", quality: 0.85,
-    maxBytes: null, totalBytes: null, naming: { mode: "original", prefix: "" },
-  };
-  assert.equal(describeSettings(settings), "この設定だと：長辺1600px・JPEG（画質85）・上限なし　名前：元の名前_resized.jpg");
+const summarySettings = {
+  mode: "long", size: 1280, format: "image/jpeg", quality: 0.85,
+  maxBytes: null, totalBytes: null, naming: { mode: "original", prefix: "" },
+};
+
+test("上限なしでは長辺と指定画質での保存を要約する", () => {
+  assert.equal(describeSettings(summarySettings), "この設定だと：長辺1280pxまで縮める・JPEG 画質85で保存　名前：元の名前_resized.jpg");
 });
 
-test("倍率、1枚と合計の上限、画質の自動調整、先頭の文字と連番を要約する", () => {
+test("1枚ごとの上限で画質が自動になり、必要に応じてさらに縮めると要約する", () => {
+  const settings = { ...summarySettings, maxBytes: 500 * 1024, capacityValue: 500, capacityUnit: "KB" };
+  assert.equal(
+    describeSettings(settings),
+    "この設定だと：長辺1280pxまで縮める・JPEGで1枚500KB以内（画質は自動。収まらなければさらに縮める）　名前：元の名前_resized.jpg",
+  );
+});
+
+test("合計だけの上限は未処理の枚数で残りを分けると要約する", () => {
+  const settings = { ...summarySettings, totalBytes: 10 * 1024 ** 2, totalCapacityValue: 10 };
+  assert.equal(
+    describeSettings(settings),
+    "この設定だと：長辺1280pxまで縮める・JPEGで合計10MB以内（残りを未処理の枚数で分ける。画質は自動。収まらなければさらに縮める）　名前：元の名前_resized.jpg",
+  );
+});
+
+test("倍率、1枚と合計から厳しいほうの上限、先頭の文字と連番を要約する", () => {
   const settings = {
-    mode: "percent", size: 50, format: "image/webp", quality: 0.85,
+    ...summarySettings, mode: "percent", size: 50, format: "image/webp",
     maxBytes: 500 * 1024, capacityValue: 500, capacityUnit: "KB",
     totalBytes: 2 * 1024 ** 2, totalCapacityValue: 2,
     naming: { mode: "serial", prefix: "現場A:" },
   };
-  assert.equal(describeSettings(settings), "この設定だと：倍率50%・WebP（画質自動調整）・1枚500KB以内・合計2MB以内　名前：現場A_001.webp");
+  assert.equal(
+    describeSettings(settings),
+    "この設定だと：縦横50%に縮める・WebPで1枚500KB以内・合計2MB以内（1枚ごとに厳しいほうを使う。画質は自動。収まらなければさらに縮める）　名前：現場A_001.webp",
+  );
 });
 
-test("原寸のPNGでは画質を省き、元と同じ形式では拡張子の例を固定しない", () => {
+test("縮小しない設定のPNGでは容量を寸法で調整し、上限なしでは画質を省く", () => {
   const settings = {
-    mode: "keep", format: "image/png", quality: 0.85,
-    maxBytes: null, totalBytes: 1024 ** 2, totalCapacityValue: 1,
+    ...summarySettings, mode: "keep", format: "image/png",
+    totalBytes: 1024 ** 2, totalCapacityValue: 1,
     naming: { mode: "date", prefix: "" },
   };
-  assert.equal(describeSettings(settings), "この設定だと：縮小しない・PNG・合計1MB以内　名前：20261201_143005.png");
   assert.equal(
-    describeSettings({ ...settings, format: "same" }),
-    "この設定だと：縮小しない・元と同じ（JPEG・WebPは画質自動調整）・合計1MB以内　名前：20261201_143005.拡張子",
+    describeSettings(settings),
+    "この設定だと：寸法はそのまま・PNGで合計1MB以内（残りを未処理の枚数で分ける。寸法で調整）　名前：20261201_143005.png",
+  );
+  assert.equal(describeSettings({ ...settings, totalBytes: null }), "この設定だと：寸法はそのまま・PNGで保存　名前：20261201_143005.png");
+});
+
+test("元と同じ形式ではJPEG・WebPの画質を示し、拡張子の例を固定しない", () => {
+  const settings = { ...summarySettings, mode: "percent", size: 125, format: "same" };
+  assert.equal(
+    describeSettings(settings),
+    "この設定だと：寸法はそのまま・元と同じ形式で保存（JPEG・WebPは画質85）　名前：元の名前_resized.拡張子",
+  );
+  assert.equal(
+    describeSettings({ ...settings, maxBytes: 1024 ** 2, capacityValue: 1, capacityUnit: "MB" }),
+    "この設定だと：寸法はそのまま・元と同じ形式で1枚1MB以内（JPEG・WebPの画質は自動。収まらなければさらに縮める）　名前：元の名前_resized.拡張子",
   );
 });
 
