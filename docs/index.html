@@ -388,8 +388,9 @@
       width: 6rem;
     }
 
-    .capacity-row .control-label {
-      min-width: 5rem;
+    .capacity-choice {
+      display: flex;
+      width: fit-content;
     }
 
     .capacity-row input {
@@ -400,8 +401,21 @@
       width: 4rem;
     }
 
-    .capacity-group + .capacity-group {
-      margin-top: .65rem;
+    .capacity-group {
+      margin: 0 0 .35rem 1.35rem;
+    }
+
+    #long-presets button {
+      gap: .25rem;
+    }
+
+    #long-presets small {
+      font-size: .75rem;
+    }
+
+    #format {
+      font-size: .875rem;
+      text-overflow: ellipsis;
     }
 
     .format-settings > .control-label {
@@ -509,8 +523,8 @@
       flex: 1 1 8rem;
     }
 
-    .total-row {
-      margin-top: .5rem;
+    #capacity-result {
+      margin-top: .35rem;
     }
 
     .version-button {
@@ -567,9 +581,10 @@
       <section class="panel" aria-labelledby="photos-title">
         <h2 id="photos-title">写真</h2>
         <div id="drop-zone" class="drop-zone">
-          <p class="drop-hint" id="drop-hint">写真・フォルダ・ZIP をここにドラッグ</p>
+          <p class="drop-hint" id="drop-hint">写真やフォルダをここにドラッグ（ZIP も可）</p>
           <input class="sr-only" id="photo-files" type="file" accept="image/*,.zip,application/zip" multiple>
           <label class="button" for="photo-files">写真・ZIPを選択</label>
+          <p class="hint">ZIP は複数のファイルを1つにまとめたものです。</p>
         </div>
         <div class="row">
           <p id="selection-status" class="status" role="status">0枚選択</p>
@@ -593,80 +608,74 @@
             <div id="details-panel" role="tabpanel" aria-labelledby="details-tab" hidden>
               <div class="settings-order">
                 <p class="control-label">決まる順番</p>
-                <p class="hint">① サイズ：まずサイズの指定に合わせて寸法を決めます。</p>
-                <p class="hint" id="capacity-order"></p>
-                <p class="hint">③ 上限に収まらないときだけ、さらに小さく縮めます。</p>
+                <p class="hint">まず大きさを縮めます。</p>
+                <p class="hint">容量の上限があるときは画質を自動で下げ、それでも足りなければさらに縮めます。</p>
               </div>
               <fieldset class="setting">
-                <legend>1 サイズ</legend>
-                <p class="hint section-hint">写真の縦横の大きさを決めます。長辺は指定した大きさまで縮めます。元の写真が小さいときは拡大しません。</p>
+                <legend>写真の大きさ</legend>
                 <div class="size-modes">
-                  <label class="choice"><input type="radio" name="size-mode" value="long" checked>長辺(px)</label>
-                  <label class="choice"><input type="radio" name="size-mode" value="percent">倍率(%)</label>
+                  <label class="choice"><input type="radio" name="size-mode" value="long" checked>長辺（写真の長いほうの辺）</label>
+                  <label class="choice"><input type="radio" name="size-mode" value="percent">元の何％の大きさ</label>
                   <label class="choice"><input type="radio" name="size-mode" value="keep">縮小しない</label>
                 </div>
                 <div id="long-settings">
-                  <label class="number-row">長辺(px) <input id="long-side" type="number" min="1" step="1" required></label>
-                  <div class="presets" id="long-presets" aria-label="長辺のプリセット"></div>
+                  <label class="number-row">長辺 <input id="long-side" type="number" min="1" step="1" required> ピクセル</label>
+                  <div class="presets" id="long-presets" aria-label="よく使う長辺の長さ"></div>
                 </div>
                 <div id="percent-settings" hidden>
-                  <label class="number-row">倍率(%) <input id="percent" type="number" min="0.01" step="any" required></label>
+                  <label class="number-row">元の <input id="percent" type="number" min="0.01" step="any" required> ％</label>
                 </div>
-                <p id="keep-hint" class="hint" hidden>容量上限やブラウザの制限に合わせて縮小する場合があります。</p>
+                <p id="keep-hint" class="hint" hidden>容量の上限やブラウザの制限により縮めることがあります。</p>
               </fieldset>
 
               <fieldset class="setting">
-                <legend>2 容量の上限</legend>
-                <p class="hint section-hint" id="capacity-section-hint"></p>
-                <div class="capacity-group">
+                <legend>容量の上限</legend>
+                <label class="choice capacity-choice"><input type="radio" name="capacity-mode" value="none" checked>上限なし</label>
+                <label class="choice capacity-choice"><input type="radio" name="capacity-mode" value="each">1枚ごとに上限を決める</label>
+                <div class="capacity-group" id="each-limit-settings" hidden>
                   <div class="capacity-row">
-                    <label class="control-label" for="capacity">1枚ごと</label>
-                    <input id="capacity" type="number" min="0.001" step="any" inputmode="decimal" placeholder="上限なし" aria-describedby="capacity-hint">
+                    <input id="capacity" type="number" min="0.001" step="any" inputmode="decimal" required aria-label="1枚ごとの上限" aria-describedby="capacity-hint">
                     <select id="capacity-unit" aria-label="1枚ごとの上限の単位">
                       <option value="KB">KB</option>
                       <option value="MB">MB</option>
                     </select>
-                    <button id="clear-capacity" type="button" aria-label="1枚ごとの上限を解除">解除</button>
                   </div>
-                  <div class="presets" id="cap-presets" aria-label="1枚ごとの上限のプリセット"></div>
-                  <p class="hint" id="capacity-hint">1枚ずつ、この容量以下にします。</p>
+                  <div class="presets" id="cap-presets" aria-label="よく使う1枚ごとの上限"></div>
+                  <p class="hint" id="capacity-hint">どの写真も、この容量以下にします。</p>
                 </div>
-                <div class="capacity-group">
+                <label class="choice capacity-choice"><input type="radio" name="capacity-mode" value="total">全部の合計で上限を決める</label>
+                <div class="capacity-group" id="total-limit-settings" hidden>
                   <div class="capacity-row">
-                    <label class="control-label" for="total-capacity">全部の合計</label>
-                    <input id="total-capacity" type="number" min="0.01" step="any" inputmode="decimal" placeholder="上限なし" aria-describedby="total-unit total-hint">
+                    <input id="total-capacity" type="number" min="0.01" step="any" inputmode="decimal" required aria-label="全部の合計の上限" aria-describedby="total-unit total-hint">
                     <span id="total-unit">MB 以内</span>
                   </div>
-                  <p class="hint" id="total-hint">全部の合計が収まるよう、残りの容量を未処理の枚数で分けて1枚ずつの上限にします（メール1通の添付上限などに）。</p>
+                  <p class="hint" id="total-hint">保存するファイル全部（ZIP にまとめるときは ZIP 1個）の合計が、この容量以下になるようにします。メール1通に添付できる容量が決まっているときに使います。</p>
                 </div>
-                <p class="hint" id="combined-capacity-hint" hidden>1枚ごとの上限と、合計から分けた1枚分の上限を比べ、厳しいほうを使います。</p>
               </fieldset>
 
               <fieldset class="setting format-settings">
-                <legend>3 形式と画質</legend>
-                <p class="hint section-hint">保存する画像の形式と、JPEG・WebP の画質を指定します。</p>
-                <label class="control-label" for="format">出力形式</label>
+                <legend>形式と画質</legend>
+                <label class="control-label" for="format">保存する形式</label>
                 <select id="format">
-                  <option value="image/jpeg">JPEG</option>
-                  <option value="image/png">PNG</option>
-                  <option value="image/webp" id="webp-option">WebP</option>
+                  <option value="image/jpeg">JPEG（ふつうの写真。おすすめ）</option>
+                  <option value="image/png">PNG（画質が落ちないが容量が大きい）</option>
+                  <option value="image/webp" id="webp-option">WebP（小さくなるが、古いソフトでは開けないことがある）</option>
                   <option value="same">元と同じ</option>
                 </select>
-                <p id="format-hint" class="hint" hidden>このブラウザは WebP の書き出しに対応していません。</p>
+                <p id="format-hint" class="hint" hidden>このブラウザでは WebP で保存できません。</p>
                 <div id="quality-settings">
                   <div class="quality-label">
-                    <label class="control-label" for="quality">画質</label>
+                    <label class="control-label" for="quality">画質（数字が小さいほど容量が小さく、粗くなる）</label>
                     <output for="quality" id="quality-value"></output>
                   </div>
                   <input type="range" id="quality" min="0" max="100" step="1">
-                  <p class="hint" id="quality-hint" hidden>容量の上限を入れているため、画質は自動で決まります。上限を空欄にするとこのつまみが使えます。</p>
                 </div>
-                <label class="choice"><input type="checkbox" id="heic-enabled">HEIC を変換する（変換部品をインターネットから取得）</label>
+                <label class="choice"><input type="checkbox" id="heic-enabled" aria-describedby="heic-hint">iPhone の写真（HEIC 形式）を変換する</label>
+                <p class="hint" id="heic-hint">iPhone で撮った写真の一部はこの形式です。変換にはインターネットから部品を読み込みます。</p>
               </fieldset>
 
               <fieldset class="setting">
                 <legend>ファイル名</legend>
-                <p class="hint section-hint">保存名と、ZIP 内でフォルダ分けを保つかを指定します。</p>
                 <div class="row">
                   <select id="naming" aria-label="ファイル名の付け方">
                     <option value="original">元の名前_resized</option>
@@ -683,7 +692,6 @@
 
               <fieldset class="setting">
                 <legend>保存した設定</legend>
-                <p class="hint section-hint">今の設定に名前を付けて保存し、次回に呼び出せます。</p>
                 <div class="row">
                   <select id="preset-select" aria-label="保存した設定">
                     <option value="">（選ぶと切り替え）</option>
@@ -715,6 +723,7 @@
         <button id="save-zip" type="button" hidden>ZIPで一括保存</button>
       </div>
       <p id="progress" class="status" role="status"></p>
+      <p id="capacity-result" class="status" role="status" hidden></p>
       <p id="empty-results" class="hint empty-results">まだ結果はありません</p>
       <ul id="results" class="results" aria-label="処理結果の一覧" hidden></ul>
     </section>
@@ -742,7 +751,7 @@
     <form method="dialog"><button type="submit">閉じる</button></form>
   </dialog>
 
-  <dialog id="preview-dialog" aria-label="写真のプレビュー">
+  <dialog id="preview-dialog" aria-label="写真の拡大表示">
     <img id="preview-large" alt="">
     <p id="preview-caption"></p>
     <form method="dialog"><button type="submit">閉じる</button></form>
@@ -767,14 +776,21 @@
 
   <script id="settings-values">
     // 設定値
-    const VERSION = "1.3";
+    const VERSION = "1.4";
     // 更新履歴（画面の版数を押すと表示）。CHANGELOG.md と同じ内容にする。新しい版を先頭に足す。
     const CHANGELOG = [
+      {
+        version: "1.4", date: "2026-12-03", items: [
+          "容量の上限は「上限なし」「1枚ごと」「全部の合計」から選ぶ方式に変更",
+          "上限を超えた写真は保存せず、ZIP はファイル自体の容量を確認してから保存",
+          "使う設定と、処理結果が上限に収まったことを分かりやすく表示",
+        ],
+      },
       {
         version: "1.3", date: "2026-12-03", items: [
           "リサイズ設定を「かんたん」と「くわしく」に分け、実行前に設定の要約と寸法の例を表示",
           "フォルダの読み込みはドラッグ＆ドロップに統一",
-          "パソコンでは HEIC の変換部品の取得を初期状態で停止",
+          "パソコンでは iPhone の写真（HEIC 形式）の変換部品の取得を初期状態で停止",
           "Edge の専用ウィンドウで開く Windows 用 BAT とショートカットを追加",
           "サイズ・容量の上限・画質が決まる順番を「くわしく」と設定の要約に表示",
           "フォルダを移したとき、Windows 用ショートカットの参照先を更新",
@@ -796,7 +812,7 @@
       {
         version: "1.1", date: "2026-11-28", items: [
           "業務ツール向けの落ち着いた見た目と文言に変更",
-          "選んだ写真のプレビュー（押すと拡大）",
+          "選んだ写真を押すと拡大表示",
           "Android アプリ版を追加",
         ],
       },
@@ -808,6 +824,7 @@
     const DEFAULT_LONG_SIDE = 1600;
     const DEFAULT_PERCENT = 50;
     const LONG_SIDE_PRESETS = [640, 1024, 1280, 1600, 1920, 2048];
+    const LONG_SIDE_HINTS = { 1280: "メール向き", 1600: "資料向き", 1920: "パソコン画面向き" };
     const CAPACITY_PRESETS = [
       { value: 300, unit: "KB" },
       { value: 500, unit: "KB" },
@@ -1006,6 +1023,10 @@
 
       // 3. 書き出し（容量調整）
 
+      function withinByteLimit(bytes, limit) {
+        return limit === null || bytes <= limit;
+      }
+
       // 容量上限を満たす画質と寸法を探す。収まらない場合は最小の試行結果を返す。
       async function fitByteLimit({ width, height, maxBytes, lossy, encode }) {
         let smallest;
@@ -1013,7 +1034,7 @@
           // この寸法と画質で試し、最小容量の候補を更新する。
           async function attempt(quality) {
             const data = await encode(width, height, quality);
-            const result = { data, width, height, quality, metLimit: data.size <= maxBytes };
+            const result = { data, width, height, quality, metLimit: withinByteLimit(data.size, maxBytes) };
             if (!smallest || data.size < smallest.data.size) smallest = result;
             return result;
           }
@@ -1062,40 +1083,29 @@
       // 実行時に使う寸法・容量・画質と保存名の例をまとめる。
       function describeSettings(settings) {
         const sizes = {
-          long: `長辺${settings.size}pxまで縮める`,
-          percent: settings.size < 100 ? `縦横${settings.size}%に縮める` : "寸法はそのまま",
-          keep: "寸法はそのまま",
+          long: `長辺${settings.size}ピクセルまで縮める`,
+          percent: settings.size < 100 ? `元の${settings.size}％に縮める` : "大きさはそのまま",
+          keep: "大きさはそのまま",
         };
         const formats = { "image/jpeg": "JPEG", "image/png": "PNG", "image/webp": "WebP", same: "元と同じ形式" };
         const formatLabel = formats[settings.format];
         const png = settings.format === "image/png";
         const same = settings.format === "same";
-        const limits = [];
-        if (settings.maxBytes !== null) limits.push(`1枚${settings.capacityValue}${settings.capacityUnit}以内`);
-        if (settings.totalBytes !== null) limits.push(`合計${settings.totalCapacityValue}MB以内`);
-
-        let output;
-        if (limits.length) {
-          const notes = [];
-          if (limits.length === 2) notes.push("1枚ごとに厳しいほうを使う");
-          else if (settings.totalBytes !== null) notes.push("残りを未処理の枚数で分ける");
-          if (png) {
-            notes.push("寸法で調整");
-          } else {
-            notes.push(same ? "JPEG・WebPの画質は自動" : "画質は自動", "収まらなければさらに縮める");
-          }
-          output = `${formatLabel}で${limits.join("・")}（${notes.join("。")}）`;
-        } else {
+        let output = `${formatLabel}で保存`;
+        if (settings.totalBytes !== null) {
+          output += `・全部で${settings.totalCapacityValue}MB以内（1枚ずつ自動で振り分け）`;
+        } else if (settings.maxBytes !== null) {
+          const adjustment = png ? "大きさを自動で調整" : same ? "JPEG・WebPの画質は自動で調整" : "画質は自動で調整";
+          output += `・1枚${settings.capacityValue}${settings.capacityUnit}以内（${adjustment}）`;
+        } else if (!png) {
           const quality = `画質${Math.round(settings.quality * 100)}`;
-          if (png) output = `${formatLabel}で保存`;
-          else if (same) output = `${formatLabel}で保存（JPEG・WebPは${quality}）`;
-          else output = `${formatLabel} ${quality}で保存`;
+          output = same ? `${output}（JPEG・WebPは${quality}）` : `${formatLabel}（${quality}）で保存`;
         }
 
         const naming = { ...settings.naming, date: { year: 2026, month: 12, day: 1, hour: 14, minute: 30, second: 5 } };
         let name = outputName("元の名前", same ? "image/jpeg" : settings.format, naming);
         if (same) name = name.replace(/\.jpg$/, ".拡張子");
-        return `この設定だと：${sizes[settings.mode]}・${output}　名前：${name}`;
+        return `${sizes[settings.mode]}・${output}　名前：${name}`;
       }
 
       // ファイル名に使えない文字を "_" にし、末尾の点と空白を除く。
@@ -1156,6 +1166,25 @@
 
       // 4. ZIP 作成
 
+      const ZIP_LOCAL_BYTES = 30;
+      const ZIP_DIRECTORY_BYTES = 46;
+      const ZIP_END_BYTES = 22;
+      const zipText = new TextEncoder();
+
+      function encodedZipName({ name, folder = "" }, used) {
+        return zipText.encode(uniqueName(safeFolder(folder) + (cleanName(name) || "photo"), used));
+      }
+
+      function zipEntryOverhead(entry, used = new Set()) {
+        return ZIP_LOCAL_BYTES + ZIP_DIRECTORY_BYTES + 2 * encodedZipName(entry, used).length;
+      }
+
+      // ファイル名は作成時と同じ規則で整え、UTF-8 で数える。拡張フィールドとデータ記述子は使わない。
+      function zipOverhead(entries) {
+        const used = new Set();
+        return entries.reduce((bytes, entry) => bytes + zipEntryOverhead(entry, used), ZIP_END_BYTES);
+      }
+
       // CRC32 の計算に使う256通りの値を先に作る。
       function makeCrcTable() {
         const table = new Uint32Array(256);
@@ -1184,7 +1213,7 @@
 
       // ZIP 内の各ファイルの先頭に付けるヘッダーを作る。
       function zipLocalHeader(nameLength, size, checksum) {
-        const header = new DataView(new ArrayBuffer(30));
+        const header = new DataView(new ArrayBuffer(ZIP_LOCAL_BYTES));
         header.setUint32(0, 0x04034b50, true);
         header.setUint16(4, 20, true); // ZIP のバージョン 2.0
         header.setUint16(6, 0x0800, true); // ファイル名は UTF-8
@@ -1198,7 +1227,7 @@
 
       // ZIP の末尾に置くファイル一覧の項目を作る。
       function zipDirectoryEntry(nameLength, size, checksum, offset) {
-        const header = new DataView(new ArrayBuffer(46));
+        const header = new DataView(new ArrayBuffer(ZIP_DIRECTORY_BYTES));
         header.setUint32(0, 0x02014b50, true);
         header.setUint16(4, 20, true);
         header.setUint16(6, 20, true);
@@ -1224,18 +1253,17 @@
         const uint16Max = 0xffff;
         const uint32Max = 0xffffffff;
         if (entries.length >= uint16Max) throw zipLimitError("ZIPの枚数上限を超えています。");
-        const text = new TextEncoder();
         const used = new Set();
         const files = [];
         const directory = [];
         let offset = 0;
         let directoryLength = 0;
 
-        for (const { name, data, folder = "" } of entries) {
-          const safeName = cleanName(name) || "photo";
-          const filename = text.encode(uniqueName(safeFolder(folder) + safeName, used));
+        for (const entry of entries) {
+          const { data } = entry;
+          const filename = encodedZipName(entry, used);
           const size = data instanceof Uint8Array ? data.byteLength : data.size;
-          const nextOffset = offset + 30 + filename.length + size;
+          const nextOffset = offset + ZIP_LOCAL_BYTES + filename.length + size;
           if (filename.length > uint16Max || nextOffset >= uint32Max) {
             throw zipLimitError("ZIPの容量上限を超えています。");
           }
@@ -1243,14 +1271,14 @@
           const checksum = crc32(bytes);
           files.push(zipLocalHeader(filename.length, size, checksum), filename, data);
           directory.push(zipDirectoryEntry(filename.length, size, checksum, offset), filename);
-          directoryLength += 46 + filename.length;
+          directoryLength += ZIP_DIRECTORY_BYTES + filename.length;
           offset = nextOffset;
         }
 
-        if (offset + directoryLength + 22 >= uint32Max) {
+        if (offset + directoryLength + ZIP_END_BYTES >= uint32Max) {
           throw zipLimitError("ZIPの容量上限を超えています。");
         }
-        const end = new DataView(new ArrayBuffer(22));
+        const end = new DataView(new ArrayBuffer(ZIP_END_BYTES));
         end.setUint32(0, 0x06054b50, true);
         end.setUint16(8, entries.length, true);
         end.setUint16(10, entries.length, true);
@@ -1354,15 +1382,9 @@
       // 合計容量と一覧表
 
       // 合計の上限から、次の写真に使える容量を決める。残りを未着手の枚数で等分する。
-      // 先に小さく収まった写真の余りは、後の写真に回る。1枚ごとの上限があれば小さい方を使う。
-      function shareOfBudget(availableBytes, remainingCount, perPhotoLimit = null) {
-        const share = Math.max(1, Math.floor(availableBytes / Math.max(1, remainingCount)));
-        return perPhotoLimit === null ? share : Math.min(share, perPhotoLimit);
-      }
-
-      // ZIP にまとめたときの見出し分（1枚あたり約300バイト）を差し引いた、写真に使える合計容量。
-      function photoBudget(totalBytes, count) {
-        return totalBytes - 22 - count * 300;
+      // 先に小さく収まった写真の余りは、後の写真に回る。
+      function shareOfBudget(availableBytes, remainingCount) {
+        return Math.max(0, Math.floor(availableBytes / remainingCount));
       }
 
       // 表を Excel で文字化けしない CSV（BOM 付き UTF-8）にする。
@@ -1391,7 +1413,7 @@
 
       return {
         computeSize, fitCanvasSize, fitByteLimit, outputName, uniqueName, crc32, createZip, hasJpegGps, base64Chunks,
-        readJpegExif, exifDateTime, dateParts, folderOf, safeFolder, readZip, shareOfBudget, photoBudget, csvText, describeSettings,
+        readJpegExif, exifDateTime, dateParts, folderOf, safeFolder, readZip, shareOfBudget, zipEntryOverhead, zipOverhead, withinByteLimit, csvText, describeSettings,
       };
     })();
   </script>
@@ -1401,7 +1423,7 @@
 
     const {
       computeSize, fitCanvasSize, fitByteLimit, outputName, uniqueName, createZip, hasJpegGps, base64Chunks,
-      readJpegExif, exifDateTime, dateParts, folderOf, readZip, shareOfBudget, photoBudget, csvText, describeSettings,
+      readJpegExif, exifDateTime, dateParts, folderOf, readZip, shareOfBudget, zipEntryOverhead, zipOverhead, withinByteLimit, csvText, describeSettings,
     } = PhotoResizeCore;
 
     // HTML の id を指定して、画面の部品を取得する。
@@ -1420,6 +1442,7 @@
     const format = element("format");
     const quality = element("quality");
     const capacity = element("capacity");
+    const capacityModes = form.elements["capacity-mode"];
     const unit = element("capacity-unit");
     const zipButton = element("save-zip");
     const previewDialog = element("preview-dialog");
@@ -1444,9 +1467,10 @@
     const STORAGE_KEY = "photo-resize-settings-v1";
     const PRESET_KEY = "photo-resize-presets-v1";
     const IMAGE_NAME = /\.(heic|heif|jpe?g|png|webp|gif|bmp|tiff?|avif|svg|ico|jxl)$/i;
-    const HEIC_MESSAGE = "HEICを開けません。通信を確認するか、写真をJPEGに変換して選び直してください。";
-    const HEIC_DISABLED_MESSAGE = "HEIC は くわしく の『HEIC を変換する』をオンにすると処理できます（変換部品の取得に通信します）";
+    const HEIC_MESSAGE = "iPhone の写真（HEIC 形式）を開けません。インターネット接続を確認するか、JPEG に変換して選び直してください。";
+    const HEIC_DISABLED_MESSAGE = "「くわしく」で「iPhone の写真（HEIC 形式）を変換する」をオンにしてください。変換にはインターネット接続が必要です。";
     const ZIP_READY_MESSAGE = "ZIP準備完了。「ZIPで一括保存」をもう一度押してください。";
+    const TOTAL_LIMIT_MESSAGE = "合計の上限に収まりませんでした";
 
     const photos = [];
     const results = [];
@@ -1456,6 +1480,7 @@
     let largeUrl = null;
     let dragDepth = 0;
     let preparedZip;
+    let batchSettings;
     let stopRequested = false;
     // 一覧表（CSV）の行。処理のたびに作り直す。
     let reportRows = [];
@@ -1628,7 +1653,7 @@
         placeholder.hidden = true;
         node.querySelector(".preview-button").disabled = false;
       } catch {
-        placeholder.textContent = /\.hei[cf]$/i.test(photo.file.name) ? "HEIC" : "表示不可";
+        placeholder.textContent = /\.hei[cf]$/i.test(photo.file.name) ? "要変換" : "表示不可";
       } finally {
         if (canvas) releaseCanvas(canvas);
         if (decoded) decoded.close();
@@ -1654,6 +1679,12 @@
       canvas.height = 0;
     }
 
+    function photoLimitError() {
+      const error = new RangeError("写真が容量の上限に収まりませんでした。");
+      error.name = "PhotoLimit";
+      return error;
+    }
+
     // 画像を指定寸法で描き直す。JPEG 用には透過部分を白で塗る。
     function draw(source, width, height, whiteBackground) {
       const canvas = document.createElement("canvas");
@@ -1670,7 +1701,7 @@
         return canvas;
       } catch (cause) {
         releaseCanvas(canvas);
-        const error = new Error("画像を描画できません。サイズを小さくして再実行してください。", { cause });
+        const error = new Error("写真を処理できません。大きさを小さくして再実行してください。", { cause });
         error.name = "CanvasFailure";
         throw error;
       }
@@ -1702,7 +1733,7 @@
     async function encodeCanvas(canvas, mime, value) {
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, mime, value));
       if (!blob || !blob.size) {
-        const error = new Error("画像を書き出せません。サイズを小さくして再実行してください。");
+        const error = new Error("写真を保存用に変換できません。大きさを小さくして再実行してください。");
         error.name = "CanvasFailure";
         throw error;
       }
@@ -1715,16 +1746,16 @@
     }
 
     // 容量上限の指定に応じて、画質・寸法を探すか、指定画質で1回だけ書き出す。
-    async function encodeOutput(size, mime, settings, encode) {
-      if (settings.maxBytes !== null) {
-        return fitByteLimit({ ...size, maxBytes: settings.maxBytes, lossy: mime !== PNG, encode });
+    async function encodeOutput(size, mime, maxBytes, quality, encode) {
+      if (maxBytes !== null) {
+        return fitByteLimit({ ...size, maxBytes, lossy: mime !== PNG, encode });
       }
-      const data = await encode(size.width, size.height, settings.quality);
+      const data = await encode(size.width, size.height, quality);
       return { ...size, data, metLimit: true };
     }
 
     // 同じ寸法の容量探索では描画を使い回し、描画に失敗したら縮小方法を変えて試す。
-    async function convertPhoto(photo, requested, mime, settings) {
+    async function convertPhoto(photo, requested, mime, maxBytes, quality) {
       let size = fitCanvasSize(requested.width, requested.height, MAX_CANVAS_SIDE, MAX_CANVAS_PIXELS);
       let canvas;
       let useSteps = true;
@@ -1743,7 +1774,8 @@
       try {
         while (true) {
           try {
-            const output = await encodeOutput(size, mime, settings, encode);
+            const output = await encodeOutput(size, mime, maxBytes, quality, encode);
+            if (!withinByteLimit(output.data.size, maxBytes)) throw photoLimitError();
             const thumbnail = await makeThumbnail(photo, canvas, output, mime);
             return { ...output, thumbnail, constrained };
           } catch (error) {
@@ -1821,8 +1853,19 @@
       return dateParts(file.lastModified || Date.now());
     }
 
+    async function outputNaming(entry, settings) {
+      const rule = { ...settings.naming, index: entry.index, total: entry.total };
+      if (rule.mode === "date") rule.date = await shootingDate(entry.file);
+      return rule;
+    }
+
+    // 同じフォルダの中だけで名前の重複を避ける。
+    function reserveOutputName(entry, mime, rule, folder, usedNames) {
+      return uniqueName(folder + outputName(entry.file.name, mime, rule), usedNames).slice(folder.length);
+    }
+
     // 写真を1枚処理する。WebP の書き出しが失敗した場合は JPEG を試す。
-    async function processPhoto(entry, settings, usedNames) {
+    async function processPhoto(entry, settings, maxBytes, usedNames) {
       const opened = await openPhoto(entry.file, settings.heicEnabled);
       // 一覧に出す元の寸法は回転前の値にする。
       const original = { width: opened.width, height: opened.height };
@@ -1836,21 +1879,19 @@
         let { mime, notice } = outputFormat(entry.file, settings.format);
         let output;
         try {
-          output = await convertPhoto(photo, requested, mime, settings);
+          output = await convertPhoto(photo, requested, mime, maxBytes, settings.quality);
         } catch (error) {
           if (error?.name !== "UnsupportedFormat" || mime !== WEBP) throw error;
           mime = JPEG;
           notice = "WebPの書き出しに失敗したためJPEGに変換";
-          output = await convertPhoto(photo, requested, mime, settings);
+          output = await convertPhoto(photo, requested, mime, maxBytes, settings.quality);
         }
-        const nameRule = { ...settings.naming, index: entry.index, total: entry.total };
-        if (nameRule.mode === "date") nameRule.date = await shootingDate(entry.file);
         const folder = settings.keepFolders ? entry.folder : "";
-        // 同じフォルダの中だけで名前の重複を避ける。
-        const unique = uniqueName(folder + outputName(entry.file.name, mime, nameRule), usedNames);
+        const name = entry.zipPlan ? entry.zipPlan.names[mime] :
+          reserveOutputName(entry, mime, await outputNaming(entry, settings), folder, usedNames);
         return {
           ...output,
-          name: unique.slice(folder.length),
+          name,
           folder,
           source: entry.source,
           index: entry.index,
@@ -1859,7 +1900,6 @@
           previewUrl: output.thumbnail ? URL.createObjectURL(output.thumbnail) : null,
           gps: await entry.gps,
           notice,
-          maxBytes: settings.maxBytes,
         };
       } finally {
         photo.close();
@@ -1937,11 +1977,8 @@
         title.textContent = purpose.label;
         const hint = document.createElement("small");
         hint.className = "hint";
-        const size = purpose.mode === "keep" ? "縮小しない" : `長辺${purpose.longSide}px`;
-        const formatLabel = Array.from(format.options).find((option) => option.value === purpose.format).text;
-        const limit = purpose.capacity === "" ? "容量の上限なし" : `1枚${purpose.capacity}${purpose.unit}以内`;
-        const qualityLabel = purpose.format === PNG ? "" : purpose.capacity !== "" ? "・画質は自動" : purpose.quality === undefined ? "" : `・画質${purpose.quality}`;
-        hint.textContent = `${size}・${formatLabel}${qualityLabel}・${limit}`;
+        const limits = purpose.capacity === "" ? "上限なし" : `1枚${purpose.capacity}${purpose.unit}以内`;
+        hint.textContent = purpose.mode === "keep" ? limits : `長辺${purpose.longSide}ピクセル・${limits}`;
         copy.append(title, hint);
         label.append(radio, copy);
         easyPurposes.append(label);
@@ -1954,6 +1991,7 @@
       if (purpose.mode === "long") longSide.value = purpose.longSide;
       format.value = purpose.format === WEBP && !webpSupported ? JPEG : purpose.format;
       if (purpose.quality !== undefined) quality.value = purpose.quality;
+      capacityModes.value = purpose.capacity === "" ? "none" : "each";
       capacity.value = purpose.capacity;
       unit.value = purpose.unit;
       totalCapacity.value = "";
@@ -1966,23 +2004,27 @@
         (purpose.mode !== "long" || longSide.valueAsNumber === purpose.longSide) &&
         format.value === purpose.format &&
         (purpose.quality === undefined || quality.valueAsNumber === purpose.quality) &&
-        (purpose.capacity === "" ? capacity.value === "" :
-          capacity.valueAsNumber === purpose.capacity && unit.value === purpose.unit) &&
-        !capacity.validity.badInput && totalCapacity.value === "" && !totalCapacity.validity.badInput
+        (purpose.capacity === "" ? capacityModes.value === "none" :
+          capacityModes.value === "each" && capacity.valueAsNumber === purpose.capacity && unit.value === purpose.unit)
       );
       for (const radio of easyPurposes.querySelectorAll("input")) radio.checked = radio.value === matched?.id;
       element("easy-custom").hidden = Boolean(matched);
     }
 
     // 数値のプリセットを1つ追加する。容量のボタンには単位も付ける。
-    function addPreset(container, value, presetUnit = "") {
+    function addPreset(container, value, presetUnit = "", hint = "") {
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.value = value;
       button.textContent = String(value);
       if (presetUnit) {
         button.dataset.unit = presetUnit;
-        button.textContent += " " + presetUnit;
+        button.textContent += presetUnit;
+      }
+      if (hint) {
+        const note = document.createElement("small");
+        note.textContent = hint;
+        button.append(note);
       }
       container.append(button);
     }
@@ -1996,7 +2038,7 @@
       heicEnabled.checked = Boolean(androidBridge) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
       applyEasyPurpose(EASY_PURPOSES.find((purpose) => purpose.id === DEFAULT_EASY_PURPOSE));
       renderEasyPurposes();
-      for (const value of LONG_SIDE_PRESETS) addPreset(element("long-presets"), value);
+      for (const value of LONG_SIDE_PRESETS) addPreset(element("long-presets"), value, "", LONG_SIDE_HINTS[value]);
       for (const preset of CAPACITY_PRESETS) addPreset(element("cap-presets"), preset.value, preset.unit);
     }
 
@@ -2022,20 +2064,32 @@
       if (["original", "date", "serial"].includes(saved.naming)) naming.value = saved.naming;
       if (typeof saved.keepFolders === "boolean") keepFolders.checked = saved.keepFolders;
       if (typeof saved.heicEnabled === "boolean") heicEnabled.checked = saved.heicEnabled;
-      // 空欄にできる欄（容量・合計・先頭の文字）は、保存が空なら空に戻す。
-      const optional = [capacity, totalCapacity, prefix];
-      for (const field of [longSide, percent, quality, capacity, totalCapacity, prefix]) {
+      for (const field of [longSide, percent, quality]) {
         if (typeof saved[field.id] !== "string") continue;
         const initial = field.value;
+        // 非表示の入力欄も有効な値だけを復元する。
+        field.disabled = false;
         field.value = saved[field.id];
-        if (!field.validity.valid || (!optional.includes(field) && !field.value)) field.value = initial;
+        if (!field.validity.valid) field.value = initial;
       }
+      if (typeof saved[prefix.id] === "string") prefix.value = saved[prefix.id];
+
+      capacity.value = typeof saved[capacity.id] === "string" ? saved[capacity.id] : "";
+      totalCapacity.value = typeof saved[totalCapacity.id] === "string" ? saved[totalCapacity.id] : "";
+      const validEach = capacity.valueAsNumber >= Number(capacity.min);
+      const validTotal = totalCapacity.valueAsNumber >= Number(totalCapacity.min);
+      const legacyMode = validTotal ? "total" : validEach ? "each" : "none";
+      const explicitMode = ["none", "each", "total"].includes(saved.capacityMode) ? saved.capacityMode : null;
+      capacityModes.value = validEach && validTotal ? "total" : explicitMode ?? legacyMode;
+      if (capacityModes.value !== "each" || !validEach) capacity.value = "";
+      if (capacityModes.value !== "total" || !validTotal) totalCapacity.value = "";
     }
 
     // 今の設定を、保存用の値にまとめる。
     function settingsSnapshot() {
       return {
         mode: currentMode(),
+        capacityMode: capacityModes.value,
         format: format.value,
         unit: unit.value,
         naming: naming.value,
@@ -2044,8 +2098,8 @@
         [longSide.id]: longSide.value,
         [percent.id]: percent.value,
         [quality.id]: quality.value,
-        [capacity.id]: capacity.value,
-        [totalCapacity.id]: totalCapacity.value,
+        [capacity.id]: capacityModes.value === "each" ? capacity.value : "",
+        [totalCapacity.id]: capacityModes.value === "total" ? totalCapacity.value : "",
         [prefix.id]: prefix.value,
       };
     }
@@ -2155,20 +2209,14 @@
       element("keep-hint").hidden = mode !== "keep";
       element("format-hint").hidden = webpSupported;
       const png = format.value === PNG;
-      const perPhotoLimited = capacity.value !== "";
-      const totalLimited = totalCapacity.value !== "";
+      const perPhotoLimited = capacityModes.value === "each";
+      const totalLimited = capacityModes.value === "total";
       const limited = perPhotoLimited || totalLimited;
-      element("capacity-order").textContent = png
-        ? "② 容量の上限：PNG は画質の設定がないため、寸法で調整します。"
-        : "② 容量の上限：指定時は上限内で一番きれいな画質に自動調整します（つまみは無効）。";
-      element("capacity-section-hint").textContent = png
-        ? "空欄なら上限なし。入れると寸法で調整します。"
-        : "空欄なら上限なし。入れると画質は自動になります。";
-      element("combined-capacity-hint").hidden = !perPhotoLimited || !totalLimited;
+      capacity.disabled = unit.disabled = element("each-limit-settings").hidden = !perPhotoLimited;
+      totalCapacity.disabled = element("total-limit-settings").hidden = !totalLimited;
       element("quality-settings").hidden = png;
       quality.disabled = png || limited;
-      element("quality-value").textContent = limited ? "自動" : quality.value + "%";
-      element("quality-hint").hidden = !limited;
+      element("quality-value").textContent = limited ? "自動" : quality.value;
       for (const button of element("long-presets").querySelectorAll("button")) {
         button.setAttribute("aria-pressed", Number(button.dataset.value) === longSide.valueAsNumber);
       }
@@ -2176,7 +2224,6 @@
         const selected = Number(button.dataset.value) === capacity.valueAsNumber && button.dataset.unit === unit.value;
         button.setAttribute("aria-pressed", selected);
       }
-      element("clear-capacity").disabled = capacity.value === "" && !capacity.validity.badInput;
       updateEasyPurposes();
       updateSummary();
     }
@@ -2191,7 +2238,7 @@
       const requested = computeSize(width, height, settings.mode, settings.size);
       const size = fitCanvasSize(requested.width, requested.height, MAX_CANVAS_SIDE, MAX_CANVAS_PIXELS);
       const label = settings.maxBytes !== null || settings.totalBytes !== null ? "容量調整前の例" : "例";
-      return `${label}：${photo.file.name} ${photo.width}×${photo.height} → ${size.width}×${size.height}`;
+      return `${label}：${photo.file.name} ${photo.width}×${photo.height} → ${size.width}×${size.height} ピクセル`;
     }
 
     // 実行ボタンの上に、今の設定と寸法の例を表示する。
@@ -2217,8 +2264,9 @@
 
     // 押された長辺のプリセットを入力欄に反映する。
     function selectLongPreset(event) {
-      if (!event.target.matches("button[data-value]")) return;
-      longSide.value = event.target.dataset.value;
+      const button = event.target.closest("button[data-value]");
+      if (!button) return;
+      longSide.value = button.dataset.value;
       settingsChanged();
     }
 
@@ -2227,12 +2275,6 @@
       if (!event.target.matches("button[data-value]")) return;
       capacity.value = event.target.dataset.value;
       unit.value = event.target.dataset.unit;
-      settingsChanged();
-    }
-
-    // 容量上限の指定を解除する。
-    function clearCapacity() {
-      capacity.value = "";
       settingsChanged();
     }
 
@@ -2331,7 +2373,7 @@
       detail.textContent = size;
       const gps = hasJpegGps(file, readBlob).catch(() => false);
       gps.then(function (found) {
-        if (found) detail.textContent = size + " ／ 位置情報あり";
+        if (found) detail.textContent = size + " ／ 撮影場所の情報あり";
       });
       const source = folder ? folder.split("/")[0] : "";
       const photo = { file, gps, folder, source, rotation: 0, previewUrl: null, removed: false, node };
@@ -2408,7 +2450,7 @@
       }
       updateActions();
       const notes = [];
-      if (zipFailures) notes.push("ZIP 内の写真 " + zipFailures + "件を展開できず除外（暗号化・非対応の圧縮）");
+      if (zipFailures) notes.push("ZIP から " + zipFailures + "枚の写真を取り出せません（パスワード付きか、対応していない形式）");
       if (unreadable.length) notes.push("ZIP を読めません: " + unreadable.join("、"));
       selectionStatus(skipped, notes.join("、"));
     }
@@ -2519,15 +2561,14 @@
         image.hidden = false;
       }
       node.querySelector(".result-size").textContent =
-        result.originalWidth + " × " + result.originalHeight + " px → " + result.width + " × " + result.height + " px";
+        result.originalWidth + " × " + result.originalHeight + " → " + result.width + " × " + result.height + " ピクセル";
       node.querySelector(".result-bytes").textContent = sizeLabel(file.size) + " → " + sizeLabel(result.data.size);
       const note = node.querySelector(".result-note");
       note.hidden = !result.gps;
-      note.textContent = "位置情報: 削除済み";
+      note.textContent = "撮影場所の情報を削除しました";
       const warnings = [];
       if (result.notice) warnings.push(result.notice);
       if (result.constrained) warnings.push("ブラウザの処理上限に合わせて縮小");
-      if (!result.metLimit) warnings.push("容量上限（" + sizeLabel(result.maxBytes) + "）を超過。設定を見直してください。");
       const warning = node.querySelector(".result-warning");
       warning.hidden = warnings.length === 0;
       warning.textContent = warnings.join("\n");
@@ -2574,6 +2615,9 @@
       results.length = 0;
       reportRows = [];
       preparedZip = null;
+      batchSettings = null;
+      element("capacity-result").hidden = true;
+      element("capacity-result").textContent = "";
       resultList.textContent = "";
       updateActions();
     }
@@ -2581,8 +2625,8 @@
     // 入力から設定を読み、実行時に不正な値があれば該当する項目を表示する。
     function readSettings(reportErrors = false) {
       const multiplier = unit.value === "MB" ? 1024 ** 2 : 1024;
-      const maxBytes = capacity.value === "" ? null : Math.floor(capacity.valueAsNumber * multiplier);
-      const totalBytes = totalCapacity.value === "" ? null : Math.floor(totalCapacity.valueAsNumber * 1024 ** 2);
+      const maxBytes = capacityModes.value === "each" ? Math.floor(capacity.valueAsNumber * multiplier) : null;
+      const totalBytes = capacityModes.value === "total" ? Math.floor(totalCapacity.valueAsNumber * 1024 ** 2) : null;
       const mode = currentMode();
       const sizeField = mode === "long" ? longSide : percent;
       const fields = mode === "keep" ? [capacity, totalCapacity] : [sizeField, capacity, totalCapacity];
@@ -2636,9 +2680,36 @@
         result ? result.originalWidth + "x" + result.originalHeight : "",
         result ? result.width + "x" + result.height : "",
         kb(entry.file.size), result ? kb(result.data.size) : "",
-        result ? (result.metLimit ? "完了" : "容量超過") : (message === "中止" ? "中止" : "失敗"),
+        result ? "完了" : (message === "中止" ? "中止" : "失敗"),
         result ? [result.notice, result.gps ? "位置情報を削除" : ""].filter(Boolean).join("／") : (message === "中止" ? "" : message),
       ];
+    }
+
+    // 合計の上限を分ける前に、ZIP に実際に入る名前を決める。
+    async function planZipOverhead(queue, settings, usedNames) {
+      let overhead = zipOverhead([]);
+      for (const entry of queue) {
+        if (stopRequested) return overhead;
+        const { mime } = outputFormat(entry.file, settings.format);
+        const rule = await outputNaming(entry, settings);
+        const folder = settings.keepFolders ? entry.folder : "";
+        const zipFolder = folderInZip(folder, settings.zipSource);
+        const name = reserveOutputName(entry, mime, rule, folder, usedNames);
+        entry.zipPlan = { names: { [mime]: name }, folder, zipFolder, rule, mime };
+      }
+      for (const entry of queue) {
+        const plan = entry.zipPlan;
+        const { mime, names, folder, zipFolder, rule } = plan;
+        let bytes = zipEntryOverhead({ name: names[mime], folder: zipFolder });
+        // WebP の保存ができない場合に備え、JPEG の名前も確保する。
+        if (mime === WEBP) {
+          names[JPEG] = reserveOutputName(entry, JPEG, rule, folder, usedNames);
+          bytes = Math.max(bytes, zipEntryOverhead({ name: names[JPEG], folder: zipFolder }));
+        }
+        plan.overhead = bytes;
+        overhead += bytes;
+      }
+      return overhead;
     }
 
     // 一覧の写真を順番に変換し、1枚が失敗しても次の写真に進む。
@@ -2649,6 +2720,7 @@
       if (!settings) return;
       setBusy(true);
       clearResults();
+      batchSettings = settings;
       stopRequested = false;
       const usedNames = new Set();
       const queue = photos.map((photo, index) => ({ ...photo, index, total: photos.length }));
@@ -2656,7 +2728,7 @@
       const rows = queue.map((entry) => addPendingResult(entry.file));
       const outcomes = new Array(total);
       // 合計の上限: 残りの容量を、まだ始めていない写真で均等に分ける。処理中の写真の分は予約しておく。
-      let budgetLeft = settings.totalBytes === null ? null : photoBudget(settings.totalBytes, total);
+      let budgetLeft = null;
       let reserved = 0;
       let started = 0;
       let finished = 0;
@@ -2668,7 +2740,7 @@
           started += 1;
           let share = null;
           if (budgetLeft !== null) {
-            share = shareOfBudget(budgetLeft - reserved, total - started + 1, settings.maxBytes);
+            share = shareOfBudget(budgetLeft - reserved, total - started + 1);
             reserved += share;
           }
           rows[entry.index].querySelector(".result-size").textContent = "処理中";
@@ -2677,15 +2749,19 @@
           let result = null;
           let message = "";
           try {
-            const photoSettings = share === null ? settings : { ...settings, maxBytes: share };
-            result = await processPhoto(entry, photoSettings, usedNames);
+            if (share === 0) throw photoLimitError();
+            result = await processPhoto(entry, settings, share ?? settings.maxBytes, usedNames);
           } catch (error) {
-            console.warn("写真の処理に失敗", entry.file.name, error);
-            message = photoErrorMessage(error);
+            if (error?.name !== "PhotoLimit") console.warn("写真の処理に失敗", entry.file.name, error);
+            message = photoErrorMessage(error, settings);
           }
           if (share !== null) {
             reserved -= share;
-            if (result) budgetLeft -= result.data.size;
+            // 使わなかった名前と写真の分を、後の写真の予算に戻す。
+            budgetLeft += entry.zipPlan.overhead;
+            if (result) {
+              budgetLeft -= result.data.size + zipEntryOverhead({ name: result.name, folder: entry.zipPlan.zipFolder });
+            }
           }
           outcomes[entry.index] = { entry, result, message };
           if (result) results.push(result);
@@ -2699,6 +2775,10 @@
       stopButton.disabled = false;
       try {
         status("準備中");
+        if (settings.totalBytes !== null) {
+          settings.zipSource = singleSource(queue);
+          budgetLeft = settings.totalBytes - await planZipOverhead(queue, settings, usedNames);
+        }
         // プレビューと書き出しで大きな画像を同時に展開しない。
         await previewChain;
         const workers = Array.from({ length: Math.min(parallelCount(), total) }, worker);
@@ -2711,7 +2791,8 @@
         // 保存・一覧表は選んだ順にそろえる。
         results.sort((a, b) => a.index - b.index);
         reportRows = outcomes.map(({ entry, result, message }) => reportRow(entry, result, message));
-        showBatchSummary(total, settings.totalBytes);
+        showBatchSummary(total);
+        showCapacityResult(settings);
       } finally {
         stopButton.hidden = true;
         setBusy(false);
@@ -2719,26 +2800,49 @@
     }
 
     // 操作で対処できるエラーだけ詳細を表示する。その他の詳細はコンソールで確認する。
-    function photoErrorMessage(error) {
+    function photoErrorMessage(error, settings) {
+      if (error?.name === "PhotoLimit") {
+        const message = settings.totalBytes === null
+          ? `${settings.capacityValue}${settings.capacityUnit} 以内に収まりませんでした`
+          : TOTAL_LIMIT_MESSAGE;
+        return message + "（上限を大きくするか、形式を JPEG にしてください）";
+      }
       const knownErrors = ["ImageReadFailure", "HeicFailure", "CanvasFailure", "UnsupportedFormat"];
       if (knownErrors.includes(error?.name)) return error.message;
       return "写真を処理できません。写真と設定を確認して再実行してください。";
     }
 
-    // 完了・失敗・容量超過を1行で表示する。
-    function showBatchSummary(total, totalBytes = null) {
+    // 完了と失敗の枚数を表示する。
+    function showBatchSummary(total) {
       const failures = total - results.length;
-      const oversize = results.filter((result) => !result.metLimit).length;
       let message = results.length + "/" + total + "枚 完了";
       if (stopRequested) message += "（中止）";
       if (failures) message += "、" + failures + "枚 失敗・未処理";
-      if (oversize) message += "、" + oversize + "枚 容量超過";
-      if (totalBytes !== null) {
-        const sum = results.reduce((bytes, result) => bytes + result.data.size, 0);
-        message += "、合計 " + (sum / 1024 ** 2).toFixed(2) + " MB";
-        if (sum > totalBytes) message += "（合計の上限を超過。寸法か上限を見直してください）";
-      }
       status(message);
+    }
+
+    function measuredCapacity(bytes, unit) {
+      const value = bytes / (unit === "MB" ? 1024 ** 2 : 1024);
+      const scale = unit === "MB" ? 100 : 10;
+      if (value < 1 / scale) return (1 / scale) + unit + "未満";
+      return (Math.floor(value * scale) / scale).toLocaleString("ja-JP") + unit;
+    }
+
+    // 保存できる写真の容量を、処理に使った上限と一緒に表示する。
+    function showCapacityResult(settings, zipSize = null) {
+      const summary = element("capacity-result");
+      if (!results.length || (settings.totalBytes === null && settings.maxBytes === null)) return;
+      if (settings.totalBytes !== null) {
+        const bytes = zipSize ?? (zipOverhead(zipEntries()) + results.reduce((sum, result) => sum + result.data.size, 0));
+        summary.textContent = withinByteLimit(bytes, settings.totalBytes)
+          ? `合計 ${measuredCapacity(bytes, "MB")}（上限 ${settings.totalCapacityValue}MB 以内、ZIP の場合）`
+          : TOTAL_LIMIT_MESSAGE;
+      } else {
+        const biggest = results.reduce((max, result) => Math.max(max, result.data.size), 0);
+        const photosLabel = results.length === reportRows.length ? "すべて" : "保存できる写真はすべて";
+        summary.textContent = `${photosLabel} ${settings.capacityValue}${settings.capacityUnit} 以内（いちばん大きい写真 ${measuredCapacity(biggest, settings.capacityUnit)}）`;
+      }
+      summary.hidden = false;
     }
 
     // 処理中の写真は最後まで仕上げ、まだ始めていない写真を止める。
@@ -2757,20 +2861,26 @@
       download(blob, batchName() + "_一覧.csv");
     }
 
-    // 保存するファイル名の元。1つのフォルダ・ZIP から選んだときはその名前を使う。
-    function batchName() {
-      const sources = new Set(results.map((result) => result.source));
+    function singleSource(entries) {
+      const sources = new Set(entries.map((entry) => entry.source));
       const [only] = sources;
-      return sources.size === 1 && only ? only + "_resized" : "resized-photos";
+      return sources.size === 1 ? only : "";
+    }
+
+    // 保存するファイル名の元。1つのフォルダ・ZIP から選んだときはその名前を使う。
+    function batchName(source = singleSource(results)) {
+      return source ? source + "_resized" : "resized-photos";
+    }
+
+    function folderInZip(folder, source) {
+      return source ? folder.slice(source.length + 1) : folder;
     }
 
     // ZIP に入れる写真。1つのフォルダ・ZIP だけなら、そのフォルダ名の階層は ZIP 名に回す。
     function zipEntries() {
-      const single = batchName() !== "resized-photos";
-      return results.map(function (result) {
-        const folder = single ? result.folder.slice(result.source.length + 1) : result.folder;
-        return { ...result, folder };
-      });
+      // 合計の上限を計算したときと同じ階層で保存する。
+      const source = batchSettings.zipSource ?? singleSource(results);
+      return results.map((result) => ({ ...result, folder: folderInZip(result.folder, source) }));
     }
 
     // 6. 保存・共有
@@ -2896,7 +3006,7 @@
     // ZIP を作って保存する。ブラウザが再クリックを求める場合は案内を表示する。
     async function saveZip() {
       if (busy || !results.length) return;
-      const zipName = batchName() + ".zip";
+      const zipName = batchName(batchSettings.zipSource) + ".zip";
       if (preparedZip && !androidBridge) {
         download(preparedZip, zipName);
         if (element("progress").textContent === ZIP_READY_MESSAGE) status("ZIP保存開始");
@@ -2906,14 +3016,22 @@
       setBusy(true);
       status("ZIP作成中");
       try {
-        if (!preparedZip) preparedZip = await createZip(zipEntries(), readBlob);
+        if (!preparedZip) {
+          const zip = await createZip(zipEntries(), readBlob);
+          showCapacityResult(batchSettings, zip.size);
+          if (!withinByteLimit(zip.size, batchSettings.totalBytes)) {
+            status(TOTAL_LIMIT_MESSAGE);
+            return;
+          }
+          preparedZip = zip;
+        }
         if (androidBridge) {
           status("ZIP保存中");
           const folder = await writeAndroidFiles([{ data: preparedZip, name: zipName }], false);
           status("保存しました: " + folder);
         } else if (navigator.userActivation && navigator.userActivation.isActive) {
           download(preparedZip, zipName);
-          status(previousStatus);
+          status(previousStatus === TOTAL_LIMIT_MESSAGE ? "ZIP の保存を開始しました" : previousStatus);
         } else {
           status(ZIP_READY_MESSAGE);
         }
@@ -2970,7 +3088,6 @@
       });
       element("long-presets").addEventListener("click", selectLongPreset);
       element("cap-presets").addEventListener("click", selectCapacityPreset);
-      element("clear-capacity").addEventListener("click", clearCapacity);
       form.addEventListener("submit", resizeSelectedPhotos);
       zipButton.addEventListener("click", saveZip);
       stopButton.addEventListener("click", requestStop);

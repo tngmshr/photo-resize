@@ -13,7 +13,8 @@ const core = runInNewContext(coreScript[1] + "\nPhotoResizeCore;", {
 
 const {
   computeSize, fitCanvasSize, fitByteLimit, outputName, uniqueName, crc32, createZip, hasJpegGps, base64Chunks,
-  readJpegExif, exifDateTime, dateParts, folderOf, safeFolder, readZip, shareOfBudget, photoBudget, csvText, describeSettings,
+  readJpegExif, exifDateTime, dateParts, folderOf, safeFolder, readZip, shareOfBudget, zipEntryOverhead, zipOverhead,
+  withinByteLimit, csvText, describeSettings,
 } = core;
 const utf8 = (text) => new TextEncoder().encode(text);
 
@@ -49,60 +50,59 @@ const summarySettings = {
 };
 
 test("上限なしでは長辺と指定画質での保存を要約する", () => {
-  assert.equal(describeSettings(summarySettings), "この設定だと：長辺1280pxまで縮める・JPEG 画質85で保存　名前：元の名前_resized.jpg");
+  assert.equal(describeSettings(summarySettings), "長辺1280ピクセルまで縮める・JPEG（画質85）で保存　名前：元の名前_resized.jpg");
 });
 
-test("1枚ごとの上限で画質が自動になり、必要に応じてさらに縮めると要約する", () => {
+test("1枚ごとの上限と自動の画質を要約する", () => {
   const settings = { ...summarySettings, maxBytes: 500 * 1024, capacityValue: 500, capacityUnit: "KB" };
   assert.equal(
     describeSettings(settings),
-    "この設定だと：長辺1280pxまで縮める・JPEGで1枚500KB以内（画質は自動。収まらなければさらに縮める）　名前：元の名前_resized.jpg",
+    "長辺1280ピクセルまで縮める・JPEGで保存・1枚500KB以内（画質は自動で調整）　名前：元の名前_resized.jpg",
   );
 });
 
-test("合計だけの上限は未処理の枚数で残りを分けると要約する", () => {
+test("合計の上限を1枚ずつ振り分けると要約する", () => {
   const settings = { ...summarySettings, totalBytes: 10 * 1024 ** 2, totalCapacityValue: 10 };
   assert.equal(
     describeSettings(settings),
-    "この設定だと：長辺1280pxまで縮める・JPEGで合計10MB以内（残りを未処理の枚数で分ける。画質は自動。収まらなければさらに縮める）　名前：元の名前_resized.jpg",
+    "長辺1280ピクセルまで縮める・JPEGで保存・全部で10MB以内（1枚ずつ自動で振り分け）　名前：元の名前_resized.jpg",
   );
 });
 
-test("倍率、1枚と合計から厳しいほうの上限、先頭の文字と連番を要約する", () => {
+test("元の大きさに対する割合、先頭の文字と連番を要約する", () => {
   const settings = {
     ...summarySettings, mode: "percent", size: 50, format: "image/webp",
-    maxBytes: 500 * 1024, capacityValue: 500, capacityUnit: "KB",
     totalBytes: 2 * 1024 ** 2, totalCapacityValue: 2,
     naming: { mode: "serial", prefix: "現場A:" },
   };
   assert.equal(
     describeSettings(settings),
-    "この設定だと：縦横50%に縮める・WebPで1枚500KB以内・合計2MB以内（1枚ごとに厳しいほうを使う。画質は自動。収まらなければさらに縮める）　名前：現場A_001.webp",
+    "元の50％に縮める・WebPで保存・全部で2MB以内（1枚ずつ自動で振り分け）　名前：現場A_001.webp",
   );
 });
 
 test("縮小しない設定のPNGでは容量を寸法で調整し、上限なしでは画質を省く", () => {
   const settings = {
     ...summarySettings, mode: "keep", format: "image/png",
-    totalBytes: 1024 ** 2, totalCapacityValue: 1,
+    maxBytes: 1024 ** 2, capacityValue: 1, capacityUnit: "MB",
     naming: { mode: "date", prefix: "" },
   };
   assert.equal(
     describeSettings(settings),
-    "この設定だと：寸法はそのまま・PNGで合計1MB以内（残りを未処理の枚数で分ける。寸法で調整）　名前：20261201_143005.png",
+    "大きさはそのまま・PNGで保存・1枚1MB以内（大きさを自動で調整）　名前：20261201_143005.png",
   );
-  assert.equal(describeSettings({ ...settings, totalBytes: null }), "この設定だと：寸法はそのまま・PNGで保存　名前：20261201_143005.png");
+  assert.equal(describeSettings({ ...settings, maxBytes: null }), "大きさはそのまま・PNGで保存　名前：20261201_143005.png");
 });
 
 test("元と同じ形式ではJPEG・WebPの画質を示し、拡張子の例を固定しない", () => {
   const settings = { ...summarySettings, mode: "percent", size: 125, format: "same" };
   assert.equal(
     describeSettings(settings),
-    "この設定だと：寸法はそのまま・元と同じ形式で保存（JPEG・WebPは画質85）　名前：元の名前_resized.拡張子",
+    "大きさはそのまま・元と同じ形式で保存（JPEG・WebPは画質85）　名前：元の名前_resized.拡張子",
   );
   assert.equal(
     describeSettings({ ...settings, maxBytes: 1024 ** 2, capacityValue: 1, capacityUnit: "MB" }),
-    "この設定だと：寸法はそのまま・元と同じ形式で1枚1MB以内（JPEG・WebPの画質は自動。収まらなければさらに縮める）　名前：元の名前_resized.拡張子",
+    "大きさはそのまま・元と同じ形式で保存・1枚1MB以内（JPEG・WebPの画質は自動で調整）　名前：元の名前_resized.拡張子",
   );
 });
 
@@ -323,11 +323,37 @@ test("フォルダ付きで作った ZIP を読み戻し、deflate と Shift_JIS
   await assert.rejects(readZip(utf8("not a zip")), { name: "ZipRead" });
 });
 
+test("上限と同じバイト数は保存でき、1バイトの超過は認めない", () => {
+  const limit = 100 * 1024;
+  assert.equal(withinByteLimit(limit - 1, limit), true);
+  assert.equal(withinByteLimit(limit, limit), true);
+  assert.equal(withinByteLimit(limit + 1, limit), false);
+  assert.equal(withinByteLimit(1, 0), false);
+  assert.equal(withinByteLimit(limit + 1, null), true);
+});
+
+test("ZIP の余分には長い日本語のフォルダ、重複名と名前の UTF-8 バイト数も含む", async () => {
+  const folder = `現場記録/${"工事写真".repeat(20)}/二階/`;
+  const name = "施工状況と確認記録".repeat(7) + ".jpg";
+  const first = { name, folder, data: new Blob(["photo"]) };
+  const duplicate = { ...first, data: utf8("image data") };
+  const entries = [first, duplicate];
+  const filenameBytes = utf8(folder + name).length;
+  assert.equal(zipEntryOverhead(first), 30 + 46 + 2 * filenameBytes);
+  assert.equal(zipOverhead([]), 22);
+  // 重複名には2つ目だけ「_2」が付き、ヘッダーの両方に入る。
+  assert.equal(zipOverhead(entries), 22 + 2 * (30 + 46) + 2 * (2 * filenameBytes + 2));
+  const zip = await createZip(entries);
+  assert.equal(zip.size, zipOverhead(entries) + first.data.size + duplicate.data.byteLength);
+  assert.equal(withinByteLimit(zip.size, zip.size), true);
+  assert.equal(withinByteLimit(zip.size, zip.size - 1), false);
+});
+
 test("合計容量を未着手の枚数で分け、余りを後に回す", () => {
-  assert.equal(photoBudget(10 * 1024 * 1024, 10), 10 * 1024 * 1024 - 22 - 3000);
-  assert.equal(shareOfBudget(1000, 4), 250);
-  assert.equal(shareOfBudget(1000, 4, 100), 100);
-  assert.equal(shareOfBudget(-50, 3), 1);
+  assert.equal(shareOfBudget(1003, 4), 250);
+  assert.equal(shareOfBudget(1003 - 100, 3), 301);
+  assert.equal(shareOfBudget(2, 3), 0);
+  assert.equal(shareOfBudget(-50, 3), 0);
 });
 
 test("CSV は BOM 付きで、区切り文字と数式を安全に書く", () => {

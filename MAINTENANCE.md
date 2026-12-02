@@ -21,7 +21,7 @@
 
 - **既定サイズ**　「設定値」ブロックの `DEFAULT_LONG_SIDE`（px）、`DEFAULT_PERCENT`（%）を変更。画質は `DEFAULT_QUALITY`（0〜100）。初期値の確認時は、保存済みの設定がないブラウザのプロファイルで開く。
 - **かんたんの用途**　`EASY_PURPOSES` の各行で `label`（用途名）、`mode`（長辺は `"long"`、縮小しないときは `"keep"`）、`longSide`（長辺のpx）、`format`、`quality`（0〜100）、`capacity`、`unit` を変更する。上限なしは `capacity: ""`、今の画質設定を使うときは `quality` を省く。初期選択は `DEFAULT_EASY_PURPOSE` に用途の `id` を指定する。
-- **プリセット**　「設定値」の `LONG_SIDE_PRESETS` に長辺の数値を並べる。容量は `CAPACITY_PRESETS` の `value` と `unit`（`"KB"` または `"MB"`）を変更。
+- **プリセット**　「設定値」の `LONG_SIDE_PRESETS` に長辺の数値を並べ、ボタンに目安を添えるときは `LONG_SIDE_HINTS` を編集。容量は `CAPACITY_PRESETS` の `value` と `unit`（`"KB"` または `"MB"`）を変更。
 - **同時に処理する枚数**　「設定値」の `PARALLEL_DESKTOP`（パソコン）、`PARALLEL_MOBILE`（スマホ）。増やすと速くなるが、メモリの少ない端末では失敗しやすくなる。
 - **サムネイル**　「設定値」の `PHOTO_PREVIEW_SIZE` が選択欄、`RESULT_PREVIEW_SIZE` が結果欄の生成時の長辺（px）。画面上の枠はCSSの `.preview-button` と `.thumbnail` で調整。
 - **文言**　画面に出ている文言をCtrl+Fで探す。ボタンや見出しはHTML、枚数やエラーなどの表示はJavaScript。ボタンの `id`、入力欄の `value` は画面の処理から参照するため、表示する文字だけを変更。
@@ -29,10 +29,11 @@
 - **HEICの変換部品**　取得はパソコンで初期状態がオフ、Android・iPhoneなどの対象端末でオン。設定は自動保存とプリセットに含まれる。変換部品を更新するときは「設定値」の `HEIC_URL` と `HEIC_INTEGRITY` に固定版のURLと検証値を設定し、`<head>` のCSPと `LocalPage.java` にある許可URLも合わせる。
 - **Windows 用BAT**　`写真リサイズを開く.bat` は改行を CRLF、文字コードを cp932（Windows-31J）にして保存する。
 
-## 1.3 の設定画面とショートカット
+## 設定画面とショートカット
 
 - 「くわしく」はサイズ、容量の上限、形式と画質の順に表示する。まずサイズの指定を適用し、容量の上限があるときは JPEG・WebP の画質を100%から調整する。それでも収まらなければ寸法を85%ずつ縮める。PNG は寸法で調整する。
-- 「全部の合計」は残りの容量を未処理の枚数で分ける。「1枚ごと」も入力されていれば、写真ごとに厳しいほうの上限を使う。実行前の要約には適用する上限と画質を示し、上限指定時の寸法の例は容量調整前の値を表示する。
+- 容量の上限は `capacityMode`（`none`・`each`・`total`）で保存し、処理中は選んだ上限だけを有効にする。旧設定・プリセットに両方の値があれば、読み込み時に合計を選ぶ。
+- 「全部の合計」は、ZIP 内のフォルダ付きの UTF-8 ファイル名とヘッダーの分を引いてから、残りを未処理の写真に分ける。処理に失敗した写真の分は後の写真に回す。保存直前には ZIP の実サイズを照合する。処理結果の上限は、実行時に使った設定を参照する。
 - Windows 用BATを実行すると、デスクトップのショートカットが指す `--app=` の URL を確認する。起動したフォルダのHTMLと参照先が異なる場合は更新する。
 
 ## 不具合を調べる
@@ -81,7 +82,7 @@ node --test tests/
 ## Android アプリのビルド
 
 1. HTMLを変えたら、必要に応じてHTML・Service Workerの `VERSION` とGradleの `versionName` をそろえ、上記の `update-docs.ps1` を実行する。
-2. `versionCode` は1.3で `3`。次のAPKを配布するときは `android/app/build.gradle` の `versionCode` を前回より大きくする。
+2. `versionCode` は1.4で `4`。次のAPKを配布するときは `android/app/build.gradle` の `versionCode` を前回より大きくする。
 3. JDK 17以上とAndroid SDK Platform 36、Build Tools 36.0.0を用意する。JDKは下記のMicrosoft製か、Android Studioに同梱された対応バージョンを使う。SDKの場所は環境変数 `ANDROID_HOME` または `android/local.properties` の `sdk.dir` で指定する。
 4. リポジトリ直下で実行する。release版の署名には他の自作アプリと同じ `%USERPROFILE%\.android\debug.keystore` を使う。アップデート時も同じ鍵で署名する。
 
