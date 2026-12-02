@@ -13,7 +13,7 @@ const core = runInNewContext(coreScript[1] + "\nPhotoResizeCore;", {
 
 const {
   computeSize, fitCanvasSize, fitByteLimit, outputName, uniqueName, crc32, createZip, hasJpegGps, base64Chunks,
-  readJpegExif, exifDateTime, dateParts, folderOf, safeFolder, readZip, shareOfBudget, photoBudget, csvText,
+  readJpegExif, exifDateTime, dateParts, folderOf, safeFolder, readZip, shareOfBudget, photoBudget, csvText, describeSettings,
 } = core;
 const utf8 = (text) => new TextEncoder().encode(text);
 
@@ -41,6 +41,37 @@ test("倍率、原寸、拡大しない境界、無効な値", () => {
   assert.deepEqual({ ...computeSize(403, 303, "long", 1) }, { width: 1, height: 1 });
   assert.throws(() => computeSize(10, 10, "percent", 0), RangeError);
   assert.throws(() => computeSize(0, 10, "keep"), RangeError);
+});
+
+test("長辺、固定画質、上限なし、元の名前を要約する", () => {
+  const settings = {
+    mode: "long", size: 1600, format: "image/jpeg", quality: 0.85,
+    maxBytes: null, totalBytes: null, naming: { mode: "original", prefix: "" },
+  };
+  assert.equal(describeSettings(settings), "この設定だと：長辺1600px・JPEG（画質85）・上限なし　名前：元の名前_resized.jpg");
+});
+
+test("倍率、1枚と合計の上限、画質の自動調整、先頭の文字と連番を要約する", () => {
+  const settings = {
+    mode: "percent", size: 50, format: "image/webp", quality: 0.85,
+    maxBytes: 500 * 1024, capacityValue: 500, capacityUnit: "KB",
+    totalBytes: 2 * 1024 ** 2, totalCapacityValue: 2,
+    naming: { mode: "serial", prefix: "現場A:" },
+  };
+  assert.equal(describeSettings(settings), "この設定だと：倍率50%・WebP（画質自動調整）・1枚500KB以内・合計2MB以内　名前：現場A_001.webp");
+});
+
+test("原寸のPNGでは画質を省き、元と同じ形式では拡張子の例を固定しない", () => {
+  const settings = {
+    mode: "keep", format: "image/png", quality: 0.85,
+    maxBytes: null, totalBytes: 1024 ** 2, totalCapacityValue: 1,
+    naming: { mode: "date", prefix: "" },
+  };
+  assert.equal(describeSettings(settings), "この設定だと：縮小しない・PNG・合計1MB以内　名前：20261201_143005.png");
+  assert.equal(
+    describeSettings({ ...settings, format: "same" }),
+    "この設定だと：縮小しない・元と同じ（JPEG・WebPは画質自動調整）・合計1MB以内　名前：20261201_143005.拡張子",
+  );
 });
 
 test("巨大画像を canvas の辺と面積の制限両方に収める", () => {

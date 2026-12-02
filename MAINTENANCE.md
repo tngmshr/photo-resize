@@ -5,6 +5,7 @@
 | ファイル | 役割 |
 | --- | --- |
 | `photo-resize.html` | 正本とPC配布用。設定・画面・CSS・JavaScriptを収録 |
+| `写真リサイズを開く.bat`、`photo-resize.ico` | Edge の専用ウィンドウを開くBATとショートカット用アイコン |
 | `CHANGELOG.md` | 版ごとの更新点。HTML内の `CHANGELOG` と同じ内容 |
 | `docs/index.html` | 正本のコピー。GitHub Pages用 |
 | `docs/sw.js` | PWAのオフライン用キャッシュと版数 |
@@ -19,12 +20,14 @@
 メモ帳で `photo-resize.html` を開き、Ctrl+Fで次の名前を探す。「名前を付けて保存」の文字コードは「UTF-8」を選ぶ。
 
 - **既定サイズ**　「設定値」ブロックの `DEFAULT_LONG_SIDE`（px）、`DEFAULT_PERCENT`（%）を変更。画質は `DEFAULT_QUALITY`（0〜100）。初期値の確認時は、保存済みの設定がないブラウザのプロファイルで開く。
+- **かんたんの用途**　`EASY_PURPOSES` の各行で `label`（用途名）、`mode`（長辺は `"long"`、縮小しないときは `"keep"`）、`longSide`（長辺のpx）、`format`、`quality`（0〜100）、`capacity`、`unit` を変更する。上限なしは `capacity: ""`、今の画質設定を使うときは `quality` を省く。初期選択は `DEFAULT_EASY_PURPOSE` に用途の `id` を指定する。
 - **プリセット**　「設定値」の `LONG_SIDE_PRESETS` に長辺の数値を並べる。容量は `CAPACITY_PRESETS` の `value` と `unit`（`"KB"` または `"MB"`）を変更。
 - **同時に処理する枚数**　「設定値」の `PARALLEL_DESKTOP`（パソコン）、`PARALLEL_MOBILE`（スマホ）。増やすと速くなるが、メモリの少ない端末では失敗しやすくなる。
 - **サムネイル**　「設定値」の `PHOTO_PREVIEW_SIZE` が選択欄、`RESULT_PREVIEW_SIZE` が結果欄の生成時の長辺（px）。画面上の枠はCSSの `.preview-button` と `.thumbnail` で調整。
 - **文言**　画面に出ている文言をCtrl+Fで探す。ボタンや見出しはHTML、枚数やエラーなどの表示はJavaScript。ボタンの `id`、入力欄の `value` は画面の処理から参照するため、表示する文字だけを変更。
 - **色**　CSS冒頭の「配色」で、`--page`（背景）、`--surface`（パネル）、`--line`（枠）、`--accent`（アクセント）を変更。ダークモードはすぐ下の `prefers-color-scheme: dark` を編集。
-- **HEICの変換部品**　「設定値」の `HEIC_URL` と `HEIC_INTEGRITY` に固定版のURLと検証値を設定し、`<head>` のCSPと `LocalPage.java` にある許可URLも合わせる。
+- **HEICの変換部品**　取得はパソコンで初期状態がオフ、Android・iPhoneなどの対象端末でオン。設定は自動保存とプリセットに含まれる。変換部品を更新するときは「設定値」の `HEIC_URL` と `HEIC_INTEGRITY` に固定版のURLと検証値を設定し、`<head>` のCSPと `LocalPage.java` にある許可URLも合わせる。
+- **Windows 用BAT**　`写真リサイズを開く.bat` は改行を CRLF、文字コードを cp932（Windows-31J）にして保存する。
 
 ## 不具合を調べる
 
@@ -72,7 +75,7 @@ node --test tests/
 ## Android アプリのビルド
 
 1. HTMLを変えたら、必要に応じてHTML・Service Workerの `VERSION` とGradleの `versionName` をそろえ、上記の `update-docs.ps1` を実行する。
-2. `versionCode` は1.2で `2`。次のAPKを配布するときは `android/app/build.gradle` の `versionCode` を前回より大きくする。
+2. `versionCode` は1.3で `3`。次のAPKを配布するときは `android/app/build.gradle` の `versionCode` を前回より大きくする。
 3. JDK 17以上とAndroid SDK Platform 36、Build Tools 36.0.0を用意する。JDKは下記のMicrosoft製か、Android Studioに同梱された対応バージョンを使う。SDKの場所は環境変数 `ANDROID_HOME` または `android/local.properties` の `sdk.dir` で指定する。
 4. リポジトリ直下で実行する。release版の署名には他の自作アプリと同じ `%USERPROFILE%\.android\debug.keystore` を使う。アップデート時も同じ鍵で署名する。
 
@@ -88,4 +91,4 @@ APKの出力先は `android/app/build/outputs/apk/release/app-release.apk`。
 
 ## アイコンを作り直す
 
-Pillowが入ったPythonで `python tools/make_app_icons.py` を実行する。HTMLのライト配色の `--accent` が背景色になり、Androidのアイコンと `docs/` のSVG・PNG・ICOが更新される。
+Pillowが入ったPythonで `python tools/make_app_icons.py` を実行する。HTMLのライト配色の `--accent` が背景色になり、Androidのアイコンと `docs/` のSVG・PNG・ICOが更新される。Windows 用には `docs/favicon.ico` をルートの `photo-resize.ico` にコピーする。

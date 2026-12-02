@@ -91,7 +91,7 @@
 
     .workspace {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
       align-items: start;
       gap: .75rem;
       padding-block: .75rem;
@@ -186,10 +186,9 @@
       outline-offset: -2px;
     }
 
-    @media (pointer: coarse) {
-      .drop-hint {
-        display: none;
-      }
+    .drop-hint {
+      flex-basis: 100%;
+      font-weight: 600;
     }
 
     .file-list, .results {
@@ -280,8 +279,49 @@
       border: 0;
     }
 
+    .settings-tabs {
+      display: flex;
+      gap: .35rem;
+      margin-bottom: .75rem;
+    }
+
+    .settings-tabs [aria-selected="true"] {
+      color: var(--accent);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .choice.easy-purpose {
+      display: flex;
+      gap: .5rem;
+      padding: .4rem .6rem;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+    }
+
+    .easy-purpose + .easy-purpose {
+      margin-top: .35rem;
+    }
+
+    .easy-purpose:has(input:checked) {
+      border-color: var(--accent);
+      background: var(--subtle);
+    }
+
+    .easy-purpose .hint {
+      display: block;
+    }
+
+    #easy-custom {
+      margin-top: .45rem;
+    }
+
     .setting + .setting {
-      margin-top: .75rem;
+      margin-top: .9rem;
+    }
+
+    .setting > .section-hint {
+      margin: 0 0 .35rem;
     }
 
     .presets button {
@@ -349,7 +389,7 @@
       width: 4rem;
     }
 
-    .format-settings > label {
+    .format-settings > .control-label {
       display: block;
       margin-bottom: .35rem;
     }
@@ -375,7 +415,17 @@
     }
 
     .convert {
+      margin-top: .5rem;
+    }
+
+    .settings-summary {
       margin-top: .75rem;
+      padding: .5rem .6rem;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--subtle);
+      font-size: .875rem;
+      overflow-wrap: anywhere;
     }
 
     .results-header h2 {
@@ -444,12 +494,6 @@
       flex: 1 1 8rem;
     }
 
-    .preset-bar {
-      margin-bottom: .75rem;
-      padding-bottom: .65rem;
-      border-bottom: 1px solid var(--line);
-    }
-
     .total-row {
       margin-top: .5rem;
     }
@@ -512,11 +556,9 @@
       <section class="panel" aria-labelledby="photos-title">
         <h2 id="photos-title">写真</h2>
         <div id="drop-zone" class="drop-zone">
+          <p class="drop-hint" id="drop-hint">写真・フォルダ・ZIP をここにドラッグ</p>
           <input class="sr-only" id="photo-files" type="file" accept="image/*,.zip,application/zip" multiple>
           <label class="button" for="photo-files">写真・ZIPを選択</label>
-          <input class="sr-only" id="folder-files" type="file" webkitdirectory multiple>
-          <label class="button" for="folder-files" id="folder-label">フォルダを選択</label>
-          <p class="drop-hint hint">フォルダ・ZIPもドラッグ＆ドロップ可</p>
         </div>
         <div class="row">
           <p id="selection-status" class="status" role="status">0枚選択</p>
@@ -527,93 +569,114 @@
 
       <section class="panel" aria-labelledby="settings-title">
         <h2 id="settings-title">リサイズ設定</h2>
-        <form id="resize-form">
+        <form id="resize-form" novalidate>
           <fieldset id="settings">
-            <div class="preset-bar">
-              <div class="row">
-                <label class="control-label" for="preset-select">保存した設定</label>
-                <select id="preset-select">
-                  <option value="">（選ぶと切り替え）</option>
-                </select>
-                <button type="button" id="delete-preset" disabled>削除</button>
-              </div>
-              <div class="row">
-                <input id="preset-name" type="text" maxlength="30" placeholder="名前（例: メール用）" aria-label="保存する設定の名前">
-                <button type="button" id="save-preset">今の設定を保存</button>
-              </div>
+            <div class="settings-tabs" role="tablist" aria-label="リサイズ設定">
+              <button type="button" id="easy-tab" role="tab" aria-selected="true" aria-controls="easy-panel">かんたん</button>
+              <button type="button" id="details-tab" role="tab" aria-selected="false" aria-controls="details-panel" tabindex="-1">くわしく</button>
             </div>
-
-            <fieldset class="setting">
-              <legend>サイズ</legend>
-              <div class="size-modes">
-                <label class="choice"><input type="radio" name="size-mode" value="long" checked>長辺(px)</label>
-                <label class="choice"><input type="radio" name="size-mode" value="percent">倍率(%)</label>
-                <label class="choice"><input type="radio" name="size-mode" value="keep">縮小しない</label>
-              </div>
-              <div id="long-settings">
-                <label class="number-row">長辺(px) <input id="long-side" type="number" min="1" step="1" required></label>
-                <div class="presets" id="long-presets" aria-label="長辺のプリセット"></div>
-              </div>
-              <div id="percent-settings" hidden>
-                <label class="number-row">倍率(%) <input id="percent" type="number" min="0.01" step="any" required></label>
-              </div>
-              <p id="keep-hint" class="hint" hidden>容量上限やブラウザの制限に合わせて縮小する場合があります。</p>
-            </fieldset>
-
-            <fieldset class="setting">
-              <legend>容量の上限</legend>
-              <div class="capacity-row">
-                <input id="capacity" aria-label="容量上限の数値" type="number" min="0.001" step="any" inputmode="decimal" placeholder="上限なし">
-                <select id="capacity-unit" aria-label="容量の単位">
-                  <option value="KB">KB</option>
-                  <option value="MB">MB</option>
-                </select>
-                <button id="clear-capacity" type="button" aria-label="容量上限を解除">解除</button>
-              </div>
-              <div class="presets" id="cap-presets" aria-label="容量上限のプリセット"></div>
-              <div class="row total-row">
-                <label for="total-capacity">全体の合計</label>
-                <input id="total-capacity" type="number" min="0.01" step="any" inputmode="decimal" placeholder="上限なし">
-                <span>MB 以内</span>
-              </div>
-              <p class="hint" id="total-hint" hidden>メール添付の上限などに合わせて、全体が収まるように1枚ずつ縮めます。</p>
-            </fieldset>
-
-            <fieldset class="setting">
-              <legend>ファイル名</legend>
-              <div class="row">
-                <select id="naming" aria-label="ファイル名の付け方">
-                  <option value="original">元の名前_resized</option>
-                  <option value="date">撮影日時（20261201_143005）</option>
-                  <option value="serial">連番（001, 002 …）</option>
-                </select>
-              </div>
-              <div class="row">
-                <label for="prefix">先頭に付ける文字</label>
-                <input id="prefix" type="text" maxlength="40" placeholder="例: 現場A_">
-              </div>
-              <label class="choice"><input type="checkbox" id="keep-folders" checked>ZIP の中もフォルダ分けを保つ</label>
-            </fieldset>
-
-            <div class="setting format-settings">
-              <label class="control-label" for="format">出力形式</label>
-              <select id="format">
-                <option value="image/jpeg">JPEG</option>
-                <option value="image/png">PNG</option>
-                <option value="image/webp" id="webp-option">WebP</option>
-                <option value="same">元と同じ</option>
-              </select>
-              <p id="format-hint" class="hint" hidden>このブラウザは WebP の書き出しに対応していません。</p>
-              <div id="quality-settings">
-                <div class="quality-label">
-                  <label class="control-label" for="quality">画質</label>
-                  <output for="quality" id="quality-value"></output>
+            <div id="easy-panel" role="tabpanel" aria-labelledby="easy-tab">
+              <div id="easy-purposes" role="radiogroup" aria-label="用途"></div>
+              <p class="hint" id="easy-custom" hidden>くわしくで変えた設定を使っています</p>
+            </div>
+            <div id="details-panel" role="tabpanel" aria-labelledby="details-tab" hidden>
+              <fieldset class="setting">
+                <legend>サイズ</legend>
+                <p class="hint section-hint">写真の縦横の大きさを指定します。</p>
+                <div class="size-modes">
+                  <label class="choice"><input type="radio" name="size-mode" value="long" checked>長辺(px)</label>
+                  <label class="choice"><input type="radio" name="size-mode" value="percent">倍率(%)</label>
+                  <label class="choice"><input type="radio" name="size-mode" value="keep">縮小しない</label>
                 </div>
-                <input type="range" id="quality" min="0" max="100" step="1">
-                <p class="hint" id="quality-hint" hidden>容量上限に合わせて自動調整</p>
-              </div>
+                <div id="long-settings">
+                  <label class="number-row">長辺(px) <input id="long-side" type="number" min="1" step="1" required></label>
+                  <div class="presets" id="long-presets" aria-label="長辺のプリセット"></div>
+                </div>
+                <div id="percent-settings" hidden>
+                  <label class="number-row">倍率(%) <input id="percent" type="number" min="0.01" step="any" required></label>
+                </div>
+                <p id="keep-hint" class="hint" hidden>容量上限やブラウザの制限に合わせて縮小する場合があります。</p>
+              </fieldset>
+
+              <fieldset class="setting">
+                <legend>容量の上限</legend>
+                <p class="hint section-hint">写真1枚ごと、または全体の合計の容量を指定します。</p>
+                <div class="capacity-row">
+                  <input id="capacity" aria-label="容量上限の数値" type="number" min="0.001" step="any" inputmode="decimal" placeholder="上限なし">
+                  <select id="capacity-unit" aria-label="容量の単位">
+                    <option value="KB">KB</option>
+                    <option value="MB">MB</option>
+                  </select>
+                  <button id="clear-capacity" type="button" aria-label="容量上限を解除">解除</button>
+                </div>
+                <div class="presets" id="cap-presets" aria-label="容量上限のプリセット"></div>
+                <div class="row total-row">
+                  <label for="total-capacity">全体の合計</label>
+                  <input id="total-capacity" type="number" min="0.01" step="any" inputmode="decimal" placeholder="上限なし">
+                  <span>MB 以内</span>
+                </div>
+                <p class="hint" id="total-hint" hidden>メール添付の上限などに合わせて、全体が収まるように1枚ずつ縮めます。</p>
+              </fieldset>
+
+              <fieldset class="setting format-settings">
+                <legend>形式と画質</legend>
+                <p class="hint section-hint">保存する画像の形式と、JPEG・WebP の画質を指定します。</p>
+                <label class="control-label" for="format">出力形式</label>
+                <select id="format">
+                  <option value="image/jpeg">JPEG</option>
+                  <option value="image/png">PNG</option>
+                  <option value="image/webp" id="webp-option">WebP</option>
+                  <option value="same">元と同じ</option>
+                </select>
+                <p id="format-hint" class="hint" hidden>このブラウザは WebP の書き出しに対応していません。</p>
+                <div id="quality-settings">
+                  <div class="quality-label">
+                    <label class="control-label" for="quality">画質</label>
+                    <output for="quality" id="quality-value"></output>
+                  </div>
+                  <input type="range" id="quality" min="0" max="100" step="1">
+                  <p class="hint" id="quality-hint" hidden>容量上限に合わせて自動調整</p>
+                </div>
+                <label class="choice"><input type="checkbox" id="heic-enabled">HEIC を変換する（変換部品をインターネットから取得）</label>
+              </fieldset>
+
+              <fieldset class="setting">
+                <legend>ファイル名</legend>
+                <p class="hint section-hint">保存名と、ZIP 内でフォルダ分けを保つかを指定します。</p>
+                <div class="row">
+                  <select id="naming" aria-label="ファイル名の付け方">
+                    <option value="original">元の名前_resized</option>
+                    <option value="date">撮影日時（20261201_143005）</option>
+                    <option value="serial">連番（001, 002 …）</option>
+                  </select>
+                </div>
+                <div class="row">
+                  <label for="prefix">先頭に付ける文字</label>
+                  <input id="prefix" type="text" maxlength="40" placeholder="例: 現場A_">
+                </div>
+                <label class="choice"><input type="checkbox" id="keep-folders" checked>ZIP の中もフォルダ分けを保つ</label>
+              </fieldset>
+
+              <fieldset class="setting">
+                <legend>保存した設定</legend>
+                <p class="hint section-hint">今の設定に名前を付けて保存し、次回に呼び出せます。</p>
+                <div class="row">
+                  <select id="preset-select" aria-label="保存した設定">
+                    <option value="">（選ぶと切り替え）</option>
+                  </select>
+                  <button type="button" id="delete-preset" disabled>削除</button>
+                </div>
+                <div class="row">
+                  <input id="preset-name" type="text" maxlength="30" placeholder="名前（例: メール用）" aria-label="保存する設定の名前">
+                  <button type="button" id="save-preset">今の設定を保存</button>
+                </div>
+              </fieldset>
             </div>
           </fieldset>
+          <div class="settings-summary" role="status">
+            <p id="settings-description"></p>
+            <p class="hint" id="settings-example" hidden></p>
+          </div>
           <button class="button primary convert" id="convert" type="submit" disabled>リサイズ実行</button>
         </form>
       </section>
@@ -680,9 +743,17 @@
 
   <script id="settings-values">
     // 設定値
-    const VERSION = "1.2";
+    const VERSION = "1.3";
     // 更新履歴（画面の版数を押すと表示）。CHANGELOG.md と同じ内容にする。新しい版を先頭に足す。
     const CHANGELOG = [
+      {
+        version: "1.3", date: "2026-12-03", items: [
+          "リサイズ設定を「かんたん」と「くわしく」に分け、実行前に設定の要約と寸法の例を表示",
+          "フォルダの読み込みはドラッグ＆ドロップに統一",
+          "パソコンでは HEIC の変換部品の取得を初期状態で停止",
+          "Edge の専用ウィンドウで開く Windows 用 BAT とショートカットを追加",
+        ],
+      },
       {
         version: "1.2", date: "2026-12-01", items: [
           "フォルダごと処理（サブフォルダも含む）。ZIP の中も同じフォルダ分けで保存",
@@ -718,6 +789,13 @@
       { value: 2, unit: "MB" },
     ];
     const DEFAULT_QUALITY = 85;
+    // 「かんたん」の用途。容量の上限を付けないときは capacity を空文字にする。
+    const DEFAULT_EASY_PURPOSE = "report";
+    const EASY_PURPOSES = [
+      { id: "mail", label: "メール添付用", mode: "long", longSide: 1280, format: "image/jpeg", quality: 85, capacity: 500, unit: "KB" },
+      { id: "report", label: "資料・報告書に貼る用", mode: "long", longSide: DEFAULT_LONG_SIDE, format: "image/jpeg", quality: DEFAULT_QUALITY, capacity: "", unit: "KB" },
+      { id: "compress", label: "容量だけ小さく", mode: "keep", format: "image/jpeg", capacity: 1, unit: "MB" },
+    ];
     // 選択写真と結果のサムネイルの生成サイズ（長辺、px）。
     const PHOTO_PREVIEW_SIZE = 160;
     const RESULT_PREVIEW_SIZE = 176;
@@ -953,6 +1031,27 @@
           base = prefix + String((naming.index || 0) + 1).padStart(digits, "0");
         }
         return `${base}.${extension}`;
+      }
+
+      // サイズ、形式、容量、保存名の設定を、実行前に表示する1行にまとめる。
+      function describeSettings(settings) {
+        const sizes = { long: `長辺${settings.size}px`, percent: `倍率${settings.size}%`, keep: "縮小しない" };
+        const formats = { "image/jpeg": "JPEG", "image/png": "PNG", "image/webp": "WebP", same: "元と同じ" };
+        const parts = [sizes[settings.mode], formats[settings.format]];
+        const limited = settings.maxBytes !== null || settings.totalBytes !== null;
+        if (settings.format !== "image/png") {
+          const quality = limited ? "画質自動調整" : "画質" + Math.round(settings.quality * 100);
+          parts[1] += "（" + (settings.format === "same" ? "JPEG・WebPは" : "") + quality + "）";
+        }
+        if (settings.maxBytes !== null) parts.push(`1枚${settings.capacityValue}${settings.capacityUnit}以内`);
+        if (settings.totalBytes !== null) parts.push(`合計${settings.totalCapacityValue}MB以内`);
+        if (!limited) parts.push("上限なし");
+
+        const naming = { ...settings.naming, date: { year: 2026, month: 12, day: 1, hour: 14, minute: 30, second: 5 } };
+        const same = settings.format === "same";
+        let name = outputName("元の名前", same ? "image/jpeg" : settings.format, naming);
+        if (same) name = name.replace(/\.jpg$/, ".拡張子");
+        return "この設定だと：" + parts.join("・") + "　名前：" + name;
       }
 
       // ファイル名に使えない文字を "_" にし、末尾の点と空白を除く。
@@ -1248,7 +1347,7 @@
 
       return {
         computeSize, fitCanvasSize, fitByteLimit, outputName, uniqueName, crc32, createZip, hasJpegGps, base64Chunks,
-        readJpegExif, exifDateTime, dateParts, folderOf, safeFolder, readZip, shareOfBudget, photoBudget, csvText,
+        readJpegExif, exifDateTime, dateParts, folderOf, safeFolder, readZip, shareOfBudget, photoBudget, csvText, describeSettings,
       };
     })();
   </script>
@@ -1258,7 +1357,7 @@
 
     const {
       computeSize, fitCanvasSize, fitByteLimit, outputName, uniqueName, createZip, hasJpegGps, base64Chunks,
-      readJpegExif, exifDateTime, dateParts, folderOf, readZip, shareOfBudget, photoBudget, csvText,
+      readJpegExif, exifDateTime, dateParts, folderOf, readZip, shareOfBudget, photoBudget, csvText, describeSettings,
     } = PhotoResizeCore;
 
     // HTML の id を指定して、画面の部品を取得する。
@@ -1270,6 +1369,8 @@
     const dropZone = element("drop-zone");
     const selectedList = element("selected-files");
     const form = element("resize-form");
+    const settingsTabs = Array.from(form.querySelectorAll('[role="tab"]'));
+    const easyPurposes = element("easy-purposes");
     const longSide = element("long-side");
     const percent = element("percent");
     const format = element("format");
@@ -1280,11 +1381,11 @@
     const previewDialog = element("preview-dialog");
     const previewLarge = element("preview-large");
     const resultList = element("results");
-    const folderInput = element("folder-files");
     const totalCapacity = element("total-capacity");
     const naming = element("naming");
     const prefix = element("prefix");
     const keepFolders = element("keep-folders");
+    const heicEnabled = element("heic-enabled");
     const presetSelect = element("preset-select");
     const presetName = element("preset-name");
     const stopButton = element("stop");
@@ -1300,6 +1401,7 @@
     const PRESET_KEY = "photo-resize-presets-v1";
     const IMAGE_NAME = /\.(heic|heif|jpe?g|png|webp|gif|bmp|tiff?|avif|svg|ico|jxl)$/i;
     const HEIC_MESSAGE = "HEICを開けません。通信を確認するか、写真をJPEGに変換して選び直してください。";
+    const HEIC_DISABLED_MESSAGE = "HEIC は くわしく の『HEIC を変換する』をオンにすると処理できます（変換部品の取得に通信します）";
     const ZIP_READY_MESSAGE = "ZIP準備完了。「ZIPで一括保存」をもう一度押してください。";
 
     const photos = [];
@@ -1409,11 +1511,16 @@
     }
 
     // 通常の画像読み込みを試し、HEIC だけ変換部品に切り替える。
-    async function openPhoto(file) {
+    async function openPhoto(file, allowHeic) {
       try {
         return await decodeImage(file);
       } catch (error) {
         if (!await isHeic(file)) throw error;
+      }
+      if (!allowHeic) {
+        const failure = new Error(HEIC_DISABLED_MESSAGE);
+        failure.name = "HeicFailure";
+        throw failure;
       }
       let timeout;
       try {
@@ -1461,6 +1568,9 @@
       let canvas;
       try {
         decoded = await decodeImage(photo.file);
+        photo.width = decoded.width;
+        photo.height = decoded.height;
+        if (photos[0] === photo) updateSummary();
         const scale = Math.min(1, PHOTO_PREVIEW_SIZE / Math.max(decoded.width, decoded.height));
         const width = Math.max(1, Math.round(decoded.width * scale));
         const height = Math.max(1, Math.round(decoded.height * scale));
@@ -1669,9 +1779,13 @@
 
     // 写真を1枚処理する。WebP の書き出しが失敗した場合は JPEG を試す。
     async function processPhoto(entry, settings, usedNames) {
-      const opened = await openPhoto(entry.file);
+      const opened = await openPhoto(entry.file, settings.heicEnabled);
       // 一覧に出す元の寸法は回転前の値にする。
       const original = { width: opened.width, height: opened.height };
+      if (entry.index === 0 && !photos[0].width) {
+        Object.assign(photos[0], original);
+        updateSummary();
+      }
       const photo = rotatePhoto(opened, entry.rotation);
       try {
         const requested = computeSize(photo.width, photo.height, settings.mode, settings.size);
@@ -1738,6 +1852,84 @@
       return form.elements["size-mode"].value;
     }
 
+    // 選んだタブを表示し、Tab キーで入る位置をそろえる。
+    function selectSettingsTab(selected) {
+      for (const tab of settingsTabs) {
+        const active = tab === selected;
+        tab.setAttribute("aria-selected", String(active));
+        tab.tabIndex = active ? 0 : -1;
+        element(tab.getAttribute("aria-controls")).hidden = !active;
+      }
+    }
+
+    // 左右の矢印キー、Home、End でタブを切り替える。
+    function moveSettingsTab(event) {
+      const index = settingsTabs.indexOf(event.currentTarget);
+      const last = settingsTabs.length - 1;
+      const destinations = {
+        ArrowLeft: index === 0 ? last : index - 1,
+        ArrowRight: index === last ? 0 : index + 1,
+        Home: 0,
+        End: last,
+      };
+      const selected = settingsTabs[destinations[event.key]];
+      if (!selected) return;
+      event.preventDefault();
+      selected.click();
+      selected.focus();
+    }
+
+    // 設定値ブロックから、用途の選択肢とその内容を表示する。
+    function renderEasyPurposes() {
+      for (const purpose of EASY_PURPOSES) {
+        const label = document.createElement("label");
+        label.className = "choice easy-purpose";
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "easy-purpose";
+        radio.value = purpose.id;
+        const copy = document.createElement("span");
+        const title = document.createElement("strong");
+        title.textContent = purpose.label;
+        const hint = document.createElement("small");
+        hint.className = "hint";
+        const size = purpose.mode === "keep" ? "縮小しない" : `長辺${purpose.longSide}px`;
+        const formatLabel = Array.from(format.options).find((option) => option.value === purpose.format).text;
+        const limit = purpose.capacity === "" ? "容量の上限なし" : `1枚${purpose.capacity}${purpose.unit}以内`;
+        const qualityLabel = purpose.quality === undefined || purpose.format === PNG ? "" : `・画質${purpose.quality}`;
+        hint.textContent = `${size}・${formatLabel}${qualityLabel}・${limit}`;
+        copy.append(title, hint);
+        label.append(radio, copy);
+        easyPurposes.append(label);
+      }
+    }
+
+    // 用途で決まる値を、くわしくの入力欄に書き込む。
+    function applyEasyPurpose(purpose) {
+      form.elements["size-mode"].value = purpose.mode;
+      if (purpose.mode === "long") longSide.value = purpose.longSide;
+      format.value = purpose.format === WEBP && !webpSupported ? JPEG : purpose.format;
+      if (purpose.quality !== undefined) quality.value = purpose.quality;
+      capacity.value = purpose.capacity;
+      unit.value = purpose.unit;
+      totalCapacity.value = "";
+    }
+
+    // 現在の設定と一致する用途だけを選択状態にする。
+    function updateEasyPurposes() {
+      const matched = EASY_PURPOSES.find((purpose) =>
+        currentMode() === purpose.mode &&
+        (purpose.mode !== "long" || longSide.valueAsNumber === purpose.longSide) &&
+        format.value === purpose.format &&
+        (purpose.quality === undefined || quality.valueAsNumber === purpose.quality) &&
+        (purpose.capacity === "" ? capacity.value === "" :
+          capacity.valueAsNumber === purpose.capacity && unit.value === purpose.unit) &&
+        !capacity.validity.badInput && totalCapacity.value === "" && !totalCapacity.validity.badInput
+      );
+      for (const radio of easyPurposes.querySelectorAll("input")) radio.checked = radio.value === matched?.id;
+      element("easy-custom").hidden = Boolean(matched);
+    }
+
     // 数値のプリセットを1つ追加する。容量のボタンには単位も付ける。
     function addPreset(container, value, presetUnit = "") {
       const button = document.createElement("button");
@@ -1757,6 +1949,9 @@
       longSide.value = DEFAULT_LONG_SIDE;
       percent.value = DEFAULT_PERCENT;
       quality.value = DEFAULT_QUALITY;
+      heicEnabled.checked = Boolean(androidBridge) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      applyEasyPurpose(EASY_PURPOSES.find((purpose) => purpose.id === DEFAULT_EASY_PURPOSE));
+      renderEasyPurposes();
       for (const value of LONG_SIDE_PRESETS) addPreset(element("long-presets"), value);
       for (const preset of CAPACITY_PRESETS) addPreset(element("cap-presets"), preset.value, preset.unit);
     }
@@ -1764,7 +1959,9 @@
     // このブラウザに保存した設定を読み込む。無効な値は初期値に戻す。
     function restoreSettings() {
       try {
-        applySnapshot(JSON.parse(localStorage.getItem(STORAGE_KEY)));
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        applySnapshot(saved);
+        if (saved?.tab === "details-tab") selectSettingsTab(element("details-tab"));
       } catch {
         // ストレージにアクセスできなくても、既定の設定で操作できる。
       }
@@ -1780,6 +1977,7 @@
       if (["KB", "MB"].includes(saved.unit)) unit.value = saved.unit;
       if (["original", "date", "serial"].includes(saved.naming)) naming.value = saved.naming;
       if (typeof saved.keepFolders === "boolean") keepFolders.checked = saved.keepFolders;
+      if (typeof saved.heicEnabled === "boolean") heicEnabled.checked = saved.heicEnabled;
       // 空欄にできる欄（容量・合計・先頭の文字）は、保存が空なら空に戻す。
       const optional = [capacity, totalCapacity, prefix];
       for (const field of [longSide, percent, quality, capacity, totalCapacity, prefix]) {
@@ -1798,6 +1996,7 @@
         unit: unit.value,
         naming: naming.value,
         keepFolders: keepFolders.checked,
+        heicEnabled: heicEnabled.checked,
         [longSide.id]: longSide.value,
         [percent.id]: percent.value,
         [quality.id]: quality.value,
@@ -1810,7 +2009,8 @@
     // 設定だけをブラウザに保存する。
     function saveSettings() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(settingsSnapshot()));
+        const tab = settingsTabs.find((button) => button.tabIndex === 0).id;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...settingsSnapshot(), tab }));
       } catch {
         // ストレージが使えない場合は、この画面を開いている間だけ設定を保持する。
       }
@@ -1901,6 +2101,7 @@
     }
 
     // 指定方法に合う入力欄を表示し、選ばれたプリセットに印を付ける。
+    // 入力に合わせて、各項目の表示と要約を更新する。
     function updateSettings() {
       const mode = currentMode();
       longSide.disabled = mode !== "long";
@@ -1910,9 +2111,10 @@
       element("keep-hint").hidden = mode !== "keep";
       element("format-hint").hidden = webpSupported;
       element("quality-settings").hidden = format.value === PNG;
-      quality.disabled = format.value === PNG || capacity.value !== "";
+      const limited = capacity.value !== "" || totalCapacity.value !== "";
+      quality.disabled = format.value === PNG || limited;
       element("quality-value").textContent = quality.value + "%";
-      element("quality-hint").hidden = !capacity.value;
+      element("quality-hint").hidden = !limited;
       element("total-hint").hidden = !totalCapacity.value;
       for (const button of element("long-presets").querySelectorAll("button")) {
         button.setAttribute("aria-pressed", Number(button.dataset.value) === longSide.valueAsNumber);
@@ -1922,6 +2124,32 @@
         button.setAttribute("aria-pressed", selected);
       }
       element("clear-capacity").disabled = capacity.value === "" && !capacity.validity.badInput;
+      updateEasyPurposes();
+      updateSummary();
+    }
+
+    // 最初の写真の寸法が分かるときは、回転も反映した出力寸法の例を作る。
+    function sizeExample(photo, settings) {
+      if (!photo?.width || !photo?.height || !settings) return "";
+      const sideways = photo.rotation === 90 || photo.rotation === 270;
+      let width = sideways ? photo.height : photo.width;
+      let height = sideways ? photo.width : photo.height;
+      if (photo.rotation) ({ width, height } = fitCanvasSize(width, height, MAX_CANVAS_SIDE, MAX_CANVAS_PIXELS));
+      const requested = computeSize(width, height, settings.mode, settings.size);
+      const size = fitCanvasSize(requested.width, requested.height, MAX_CANVAS_SIDE, MAX_CANVAS_PIXELS);
+      return `例：${photo.file.name} ${photo.width}×${photo.height} → ${size.width}×${size.height}`;
+    }
+
+    // 実行ボタンの上に、今の設定と寸法の例を表示する。
+    function updateSummary() {
+      const settings = readSettings();
+      const description = element("settings-description");
+      const text = settings ? describeSettings(settings) : "設定値を確認してください。";
+      if (description.textContent !== text) description.textContent = text;
+      const example = element("settings-example");
+      const detail = sizeExample(photos[0], settings);
+      if (example.textContent !== detail) example.textContent = detail;
+      example.hidden = !detail;
     }
 
     // 入力が変わったときに表示と保存済みの設定を更新する。
@@ -1963,6 +2191,7 @@
     function updateActions() {
       selectedList.hidden = photos.length === 0;
       element("convert").disabled = busy || photos.length === 0;
+      updateSummary();
       zipButton.hidden = results.length === 0;
       zipButton.disabled = busy;
       csvButton.hidden = reportRows.length === 0;
@@ -1979,7 +2208,6 @@
     function setBusy(value) {
       busy = value;
       filesInput.disabled = value;
-      folderInput.disabled = value;
       for (const label of dropZone.querySelectorAll("label")) label.setAttribute("aria-disabled", String(value));
       element("settings").disabled = value;
       element("clear-photos").disabled = value;
@@ -2022,6 +2250,7 @@
       const button = node.querySelector(".rotate-photo");
       button.textContent = photo.rotation ? "回転 " + photo.rotation + "°" : "回転";
       button.setAttribute("aria-pressed", String(photo.rotation !== 0));
+      if (photos[0] === photo) updateSummary();
     }
 
     // 選択欄から1枚削除し、サムネイル用 URL を解放する。
@@ -2130,11 +2359,6 @@
       selectionStatus(skipped, notes.join("、"));
     }
 
-    // フォルダ選択で得たファイルを、選んだフォルダからの相対パスつきで並べる。
-    function folderPickerItems(files) {
-      return Array.from(files, (file) => ({ file, folder: folderOf(file.webkitRelativePath || file.name) }));
-    }
-
     // ドロップされたフォルダの中身を、サブフォルダも含めてたどる。
     async function droppedItems(dataTransfer) {
       const entries = Array.from(dataTransfer.items || [])
@@ -2193,10 +2417,6 @@
       filesInput.addEventListener("change", function () {
         addPhotos(Array.from(filesInput.files));
         filesInput.value = "";
-      });
-      folderInput.addEventListener("change", function () {
-        addPhotos(folderPickerItems(folderInput.files));
-        folderInput.value = "";
       });
       element("clear-photos").addEventListener("click", clearPhotos);
       previewDialog.addEventListener("close", closeLarge);
@@ -2304,37 +2524,45 @@
       updateActions();
     }
 
-    // 入力を確認して、処理に渡す設定をまとめる。
-    function readSettings() {
-      let maxBytes = null;
-      if (capacity.value !== "") {
-        const multiplier = unit.value === "MB" ? 1024 ** 2 : 1024;
-        maxBytes = Math.floor(capacity.valueAsNumber * multiplier);
-        if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) {
-          capacity.setCustomValidity("容量上限が範囲外です。数値を見直してください。");
-          capacity.reportValidity();
-          return null;
-        }
-      }
-      let totalBytes = null;
-      if (totalCapacity.value !== "") {
-        totalBytes = Math.floor(totalCapacity.valueAsNumber * 1024 ** 2);
-        if (!Number.isSafeInteger(totalBytes) || totalBytes < 1) {
-          totalCapacity.setCustomValidity("合計の上限が範囲外です。数値を見直してください。");
-          totalCapacity.reportValidity();
-          return null;
-        }
-      }
+    // 入力から設定を読み、実行時に不正な値があれば該当する項目を表示する。
+    function readSettings(reportErrors = false) {
+      const multiplier = unit.value === "MB" ? 1024 ** 2 : 1024;
+      const maxBytes = capacity.value === "" ? null : Math.floor(capacity.valueAsNumber * multiplier);
+      const totalBytes = totalCapacity.value === "" ? null : Math.floor(totalCapacity.valueAsNumber * 1024 ** 2);
       const mode = currentMode();
+      const sizeField = mode === "long" ? longSide : percent;
+      const fields = mode === "keep" ? [capacity, totalCapacity] : [sizeField, capacity, totalCapacity];
+      let invalid = fields.find((field) => !field.validity.valid);
+      let message = "";
+      if (!invalid && maxBytes !== null && (!Number.isSafeInteger(maxBytes) || maxBytes < 1)) {
+        invalid = capacity;
+        message = "容量上限が範囲外です。数値を見直してください。";
+      }
+      if (!invalid && totalBytes !== null && (!Number.isSafeInteger(totalBytes) || totalBytes < 1)) {
+        invalid = totalCapacity;
+        message = "合計の上限が範囲外です。数値を見直してください。";
+      }
+      if (invalid) {
+        if (reportErrors) {
+          selectSettingsTab(element("details-tab"));
+          if (message) invalid.setCustomValidity(message);
+          invalid.reportValidity();
+        }
+        return null;
+      }
       return {
         mode,
-        size: mode === "long" ? longSide.valueAsNumber : percent.valueAsNumber,
+        size: sizeField.valueAsNumber,
         quality: quality.valueAsNumber / 100,
         format: format.value,
         maxBytes,
         totalBytes,
+        capacityValue: capacity.valueAsNumber,
+        capacityUnit: unit.value,
+        totalCapacityValue: totalCapacity.valueAsNumber,
         naming: { mode: naming.value, prefix: prefix.value },
         keepFolders: keepFolders.checked,
+        heicEnabled: heicEnabled.checked,
       };
     }
 
@@ -2363,7 +2591,7 @@
     async function resizeSelectedPhotos(event) {
       event.preventDefault();
       if (busy || !photos.length) return;
-      const settings = readSettings();
+      const settings = readSettings(true);
       if (!settings) return;
       setBusy(true);
       clearResults();
@@ -2672,7 +2900,20 @@
       restoreSettings();
       updateSettings();
       updateActions();
-      form.addEventListener("input", settingsChanged);
+      for (const tab of settingsTabs) {
+        tab.addEventListener("click", function () {
+          selectSettingsTab(tab);
+          saveSettings();
+        });
+        tab.addEventListener("keydown", moveSettingsTab);
+      }
+      form.addEventListener("input", function (event) {
+        if (event.target.name === "easy-purpose") {
+          const purpose = EASY_PURPOSES.find((item) => item.id === event.target.value);
+          applyEasyPurpose(purpose);
+        }
+        settingsChanged();
+      });
       element("long-presets").addEventListener("click", selectLongPreset);
       element("cap-presets").addEventListener("click", selectCapacityPreset);
       element("clear-capacity").addEventListener("click", clearCapacity);
@@ -2691,8 +2932,7 @@
         event.preventDefault();
         savePreset();
       });
-      // Android アプリ・フォルダ選択に対応しないブラウザでは「フォルダを選択」を隠す。
-      element("folder-label").hidden = Boolean(androidBridge) || !("webkitdirectory" in folderInput);
+      if (androidBridge) element("drop-hint").textContent = "写真・ZIPを選択してください";
       bindPhotoActions();
       if (androidBridge) {
         window.importAndroidShares = importAndroidShares;
