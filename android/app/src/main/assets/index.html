@@ -776,9 +776,15 @@
 
   <script id="settings-values">
     // 設定値
-    const VERSION = "1.4.1";
+    const VERSION = "1.4.2";
     // 更新履歴（画面の版数を押すと表示）。CHANGELOG.md と同じ内容にする。新しい版を先頭に足す。
     const CHANGELOG = [
+      {
+        version: "1.4.2", date: "2026-12-03", items: [
+          "パソコンで HTML を直接開いたとき、ZIP をドラッグで読み込めなかった不具合を修正",
+          "フォルダをドラッグで読めないときは、写真を全部選ぶか ZIP にまとめる手順を表示",
+        ],
+      },
       {
         version: "1.4.1", date: "2026-12-03", items: [
           "「iPhone の写真（HEIC 形式）を変換する」は保存せず、開くたびに初期値（パソコンではオフ）に戻す",
@@ -2425,7 +2431,7 @@
     }
 
     // 選択・ドロップされたもの（{file, folder} の並び）から写真を一覧に追加する。ZIP は中を展開する。
-    async function addPhotos(list) {
+    async function addPhotos(list, note = "") {
       if (busy) return;
       let skipped = 0;
       let zipFailures = 0;
@@ -2453,23 +2459,29 @@
         }
       }
       updateActions();
-      const notes = [];
+      const notes = note ? [note] : [];
       if (zipFailures) notes.push("ZIP から " + zipFailures + "枚の写真を取り出せません（パスワード付きか、対応していない形式）");
       if (unreadable.length) notes.push("ZIP を読めません: " + unreadable.join("、"));
       selectionStatus(skipped, notes.join("、"));
     }
 
-    // ドロップされたフォルダの中身を、サブフォルダも含めてたどる。
+    // パソコンで HTML を直接開いた（file://）ときは、Edge がドロップされたフォルダの読み取りを止める。
+    const FOLDER_DROP_MESSAGE = "フォルダのままでは読み込めません。フォルダを開いて写真を全部選んで（Ctrl+A）ドラッグするか、フォルダを ZIP にまとめて選んでください";
+
+    // ドロップされたものを {file, folder} の並びにする。フォルダはサブフォルダも含めてたどる。
+    // たどれないとき（file:// で開いたときなど）、ファイルはそのまま受け取り、フォルダは数だけ返す。
     async function droppedItems(dataTransfer) {
+      // await の後は dataTransfer が空になるので、先に取り出しておく。
+      const files = Array.from(dataTransfer.files);
       const entries = Array.from(dataTransfer.items || [])
-        .map((item) => item.kind === "file" && typeof item.webkitGetAsEntry === "function" ? item.webkitGetAsEntry() : null);
-      // フォルダとしてたどれないブラウザでは、ファイルだけを扱う。
-      if (!entries.length || entries.some((entry) => !entry)) return Array.from(dataTransfer.files);
+        .filter((item) => item.kind === "file")
+        .map((item) => typeof item.webkitGetAsEntry === "function" ? item.webkitGetAsEntry() : null);
       const items = [];
-      async function walk(entry) {
+      let unreadableFolders = 0;
+      async function walk(entry, into) {
         if (entry.isFile) {
           const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
-          items.push({ file, folder: folderOf(entry.fullPath.replace(/^\//, "")) });
+          into.push({ file, folder: folderOf(entry.fullPath.replace(/^\//, "")) });
           return;
         }
         const reader = entry.createReader();
@@ -2477,11 +2489,29 @@
         while (true) {
           const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
           if (!batch.length) break;
-          for (const child of batch) await walk(child);
+          for (const child of batch) await walk(child, into);
         }
       }
-      for (const entry of entries) await walk(entry);
-      return items;
+      const count = Math.max(entries.length, files.length);
+      for (let index = 0; index < count; index += 1) {
+        const entry = entries[index];
+        if (entry) {
+          const found = [];
+          try {
+            await walk(entry, found);
+            items.push(...found);
+            continue;
+          } catch (error) {
+            console.warn("ドロップされたものをたどれません", entry.name, error);
+            if (entry.isDirectory) {
+              unreadableFolders += 1;
+              continue;
+            }
+          }
+        }
+        if (files[index]) items.push({ file: files[index], folder: "" });
+      }
+      return { items, unreadableFolders };
     }
 
     // 拡大表示が閉じたら、元写真への一時 URL を解放する。
@@ -2549,10 +2579,11 @@
         dropZone.classList.remove("dragging");
         if (busy) return;
         try {
-          addPhotos(await droppedItems(event.dataTransfer));
+          const dropped = await droppedItems(event.dataTransfer);
+          await addPhotos(dropped.items, dropped.unreadableFolders ? FOLDER_DROP_MESSAGE : "");
         } catch (error) {
-          console.warn("ドロップされたフォルダを読めません", error);
-          selectionStatus(0, "フォルダを読めません。「フォルダを選択」を使ってください");
+          console.warn("ドロップされたものを読めません", error);
+          selectionStatus(0, FOLDER_DROP_MESSAGE);
         }
       });
     }
@@ -3108,6 +3139,7 @@
         savePreset();
       });
       if (androidBridge) element("drop-hint").textContent = "写真・ZIPを選択してください";
+      else if (location.protocol === "file:") element("drop-hint").textContent = "写真や ZIP をここにドラッグ";
       bindPhotoActions();
       if (androidBridge) {
         window.importAndroidShares = importAndroidShares;
