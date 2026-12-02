@@ -671,7 +671,7 @@
                   <input type="range" id="quality" min="0" max="100" step="1">
                 </div>
                 <label class="choice"><input type="checkbox" id="heic-enabled" aria-describedby="heic-hint">iPhone の写真（HEIC 形式）を変換する</label>
-                <p class="hint" id="heic-hint">iPhone で撮った写真の一部はこの形式です。変換にはインターネットから部品を読み込みます。</p>
+                <p class="hint" id="heic-hint">iPhone で撮った写真の一部はこの形式です。変換にはインターネットから部品を読み込みます。この設定は保存せず、開くたびにオフに戻ります（パソコン）。</p>
               </fieldset>
 
               <fieldset class="setting">
@@ -776,9 +776,14 @@
 
   <script id="settings-values">
     // 設定値
-    const VERSION = "1.4";
+    const VERSION = "1.4.1";
     // 更新履歴（画面の版数を押すと表示）。CHANGELOG.md と同じ内容にする。新しい版を先頭に足す。
     const CHANGELOG = [
+      {
+        version: "1.4.1", date: "2026-12-03", items: [
+          "「iPhone の写真（HEIC 形式）を変換する」は保存せず、開くたびに初期値（パソコンではオフ）に戻す",
+        ],
+      },
       {
         version: "1.4", date: "2026-12-03", items: [
           "容量の上限は「上限なし」「1枚ごと」「全部の合計」から選ぶ方式に変更",
@@ -2063,7 +2068,7 @@
       if (["KB", "MB"].includes(saved.unit)) unit.value = saved.unit;
       if (["original", "date", "serial"].includes(saved.naming)) naming.value = saved.naming;
       if (typeof saved.keepFolders === "boolean") keepFolders.checked = saved.keepFolders;
-      if (typeof saved.heicEnabled === "boolean") heicEnabled.checked = saved.heicEnabled;
+      // iPhone の写真の変換は通信を伴うため保存せず、開くたびに初期値（パソコンではオフ）に戻す。
       for (const field of [longSide, percent, quality]) {
         if (typeof saved[field.id] !== "string") continue;
         const initial = field.value;
@@ -2094,7 +2099,6 @@
         unit: unit.value,
         naming: naming.value,
         keepFolders: keepFolders.checked,
-        heicEnabled: heicEnabled.checked,
         [longSide.id]: longSide.value,
         [percent.id]: percent.value,
         [quality.id]: quality.value,

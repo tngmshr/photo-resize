@@ -1,4 +1,4 @@
-const VERSION = "1.4"; // 配布ページを直したら版数を上げる。
+const VERSION = "1.4.1"; // 配布ページを直したら版数を上げる。
 const scope = self.registration.scope;
 const prefix = `photo-resize:${scope}:`;
 const cacheName = prefix + VERSION;

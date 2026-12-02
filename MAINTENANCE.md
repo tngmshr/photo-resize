@@ -82,7 +82,7 @@ node --test tests/
 ## Android アプリのビルド
 
 1. HTMLを変えたら、必要に応じてHTML・Service Workerの `VERSION` とGradleの `versionName` をそろえ、上記の `update-docs.ps1` を実行する。
-2. `versionCode` は1.4で `4`。次のAPKを配布するときは `android/app/build.gradle` の `versionCode` を前回より大きくする。
+2. `versionCode` は1.4.1で `5`。次のAPKを配布するときは `android/app/build.gradle` の `versionCode` を前回より大きくする。
 3. JDK 17以上とAndroid SDK Platform 36、Build Tools 36.0.0を用意する。JDKは下記のMicrosoft製か、Android Studioに同梱された対応バージョンを使う。SDKの場所は環境変数 `ANDROID_HOME` または `android/local.properties` の `sdk.dir` で指定する。
 4. リポジトリ直下で実行する。release版の署名には他の自作アプリと同じ `%USERPROFILE%\.android\debug.keystore` を使う。アップデート時も同じ鍵で署名する。
 
